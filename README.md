@@ -1,9 +1,11 @@
-# Monstruito v23 — pooler Neon sin startup parameters
+# Monstruito v24 — inicio de sesión visible
 
-APK: `monstruito-android-v21.apk` (Monstruito 21.0, versionCode 21; cliente
-sin cambios de comportamiento, solo versión).
+Acceso primero en móvil: pestañas Iniciar sesión/Crear cuenta, recuperar en la misma pantalla, sin token se pinta al instante y sesión caducada devuelve 401 `authRequired` limpiando la sesión local. Health version 24, `authFirst:true`. APK `monstruito-android-v22.apk` (22.0/versionCode 22).
+
+## Heredado v23 — pooler Neon sin startup parameters
+
 Servidor: 7 archivos (`server.py`, `index.html`, `Dockerfile`, `render.yaml`,
-`requirements.txt`, `README.md`, `monstruito.webp`). `/health` version 23,
+`requirements.txt`, `README.md`, `monstruito.webp`). `/health` version 24,
 `poolerFix:true`, `dbIpv4:true`, `bootFix:true`, `dbReady`, `dbState`.
 
 ## Qué falló en v22
@@ -29,7 +31,7 @@ la conexión nunca abría y `dbReady` quedaba `false`.
 - Parámetros: URL pooler con `options`/`application_name`/`search_path`/
   `pgbouncer` -> kwargs sin ninguno, `prepare_threshold=None`, IPv4 y
   `channel_binding` intactos. PASS.
-- Postgres local real con `options` en la URL: health v23 `dbReady:true`,
+- Postgres local real con `options` en la URL: health v24 `dbReady:true`,
   registro/feed/liveList 200, `SHOW statement_timeout` = 15 s dentro de
   la transacción y reaplicado tras commit. PASS.
 - DB caída a mitad: login 503 en español; DB vuelve sin reiniciar la
@@ -38,5 +40,5 @@ la conexión nunca abría y `dbReady` quedaba `false`.
 
 ## Despliegue
 Subir los 7 archivos a la raíz del repo `forti-pablo`, Render Manual
-Deploy conservando Environment, verificar `/health` version 23,
+Deploy conservando Environment, verificar `/health` version 24,
 `poolerFix:true`, `dbReady:true`. Pablo instala la APK encima.

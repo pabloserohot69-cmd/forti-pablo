@@ -535,6 +535,7 @@ body.dark .liveperson{background:#2e2150}.liveperson button{border:0;background:
 .wrap>*{animation:none}
 .postimg,.photoimg,.grid img,.story .ring img{background:#e7e4f2}
 @media(max-width:560px){.card{content-visibility:auto;contain-intrinsic-size:auto 240px}}
+.authtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.authtabs button{padding:13px;border-radius:999px;border:1px solid #ddd;background:#fff;font-weight:800}.authtabs button.on{background:#6d28d9;color:#fff}.authcard{max-width:560px;margin:14px auto}.authcard input,.authcard select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0}.authcard .btn{width:100%;padding:14px}.authlink{display:block;text-align:center;padding:12px;font-weight:700;cursor:pointer}@media(max-width:720px){.loginhero .hero{display:none}.wrap{padding-top:8px}}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -776,11 +777,7 @@ async function verifyEmail(){try{const r=await api('requestEmailVerify');
  if(!r.emailSent){alert(r.how);return}
  const code=prompt('Te hemos enviado un código a tu correo. Escríbelo:');if(!code)return;
  await api('confirmEmailVerify',{code});alert('Correo verificado ✔')}catch(e){alert(e)}}
-async function resetPasswordFlow(){const email=prompt('Tu correo de Monstruito:');if(!email)return;
- const code=prompt('Tu código de recuperación (tu código de recuperación):');if(!code)return;
- const nw=prompt('Contraseña nueva (mínimo 6):');if(!nw)return;
- try{const r=await api('resetPassword',{email,code,new:nw});
-  alert('Contraseña cambiada ✔ Guarda tu código de recuperación nuevo:\n\n'+r.recoveryCode);login()}catch(e){alert(e)}}
+async function resetPasswordFlow(){login('','recover')}
 async function setLang(lang){localStorage.setItem('onda_lang',lang);try{await api('setLang',{lang})}catch(e){}settings()}
 async function loadBackupInfo(){const el=$('#backupBox');if(!el)return;try{const r=await api('backupInfo');
  el.innerHTML=`<p>Base de datos: <b>${r.persistent?'persistente (Neon)':'temporal en este servidor'}</b> · Fotos: <b>${r.photoStorage=='r2'?'almacén 10 GB':'base de datos'}</b></p><p class="muted">${esc(r.how)}</p>`}catch(e){el.innerHTML=err(e)}}
@@ -1134,7 +1131,7 @@ async function api(a,d={}){
       await sleep((j.dbWaking?2000:800)*(i+1));continue;
      }
      if(!silent)hideConnecting();
-     throw j.error||'Error del servidor';
+     throw (j.authRequired||r.status==401)?'AUTH_REQUIRED:'+(j.error||'Inicia sesión'):(j.error||'Error del servidor');
     }catch(e){
      if(typeof e=='string'){if(!silent)hideConnecting();throw e}
      serverAwakeUntil=0;
@@ -1206,21 +1203,24 @@ function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class=
  <a onclick="go('ajustes')"><span class="ic">⚙️</span>Ajustes e invitar amigos</a>
  <a onclick="logout()"><span class="ic">🚪</span>Salir</a>
  </div></div></div></div>`)}
-function login(msg=''){view='login';$('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div><div style="margin-left:auto;font-weight:700">Tu gente, tus momentos</div></div></div>
-<div class="wrap"><div class="loginhero"><div class="hero">${mascotImg()}<div class="logo" style="font-size:52px">${logoHtml()}</div><h1>Tu gente, con Monstruito</h1><p>Historias, vídeos, directos, llamadas, grupos, tu tablón, tus fotos y tus mensajes. Todo en un sitio pensado para el móvil.</p><p><span class="pill">✨ Historias</span><span class="pill">🎬 Vídeos</span><span class="pill">🔴 Directos</span><span class="pill">📞 Llamadas</span><span class="pill">👥 Grupos</span><span class="pill">💬 Chat por países</span><span class="pill">🎮 Arena</span><span class="pill">🃏 Póker</span></p></div>
-<div><div class="card"><div class="mascotcard"><img src="${MASCOT}" alt="Monstruito"><div><h2>¡Hola! Soy Monstruito 👁️</h2><p class="muted">Tu gente, tus fotos, vídeos, directos, llamadas y juegos en un sitio pensado para el móvil.</p><p id="serverStatusLogin" class="muted"></p></div></div><h2>Entra en Monstruito</h2>${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${msg?err(msg):''}<div class="ok">🌐 <b>Online ya activado.</b> Solo regístrate o entra: chat por países, fotos y mensajes con otra gente, sin tocar ajustes.</div><input id="lemail" placeholder="Correo electrónico"><input id="lpass" type="password" placeholder="Contraseña"><button class="btn" style="width:100%" onclick="doLogin()">Entrar</button></div>
-<div class="card"><h2>¿No tienes cuenta? Regístrate</h2><input id="rname" placeholder="Nombre y apellidos"><input id="remail" placeholder="Correo electrónico"><input id="rpass" type="password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select><button class="btn" style="width:100%" onclick="doRegister()">Crear mi cuenta</button>
-${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b>. Regístrate y quedarás conectado con quien te invitó.</div>`:''}
-<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}">
-<p class="muted">Usa una contraseña única, no la de tu correo ni la del banco. Al registrarte te daremos un código de recuperación: guárdalo.</p>
-<p><a onclick="resetPasswordFlow()">¿Olvidaste tu contraseña? Recuperar con mi código</a></p></div>
-</div></div></div>`}
+let authTab='login';
+function login(msg='',tab){if(tab)authTab=tab;view='login';const m=String(msg||'').replace(/^AUTH_REQUIRED:/,'');
+ const form=authTab=='register'?`<h2>Crear mi cuenta</h2><input id="rname" autocomplete="name" placeholder="Nombre y apellidos"><input id="remail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="rpass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select>${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b></div>`:''}<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}"><button class="btn" onclick="doRegister()">Crear mi cuenta</button><p class="muted">Usa una contraseña única. Te daremos un código de recuperación: guárdalo.</p>`
+ :authTab=='recover'?`<h2>Recuperar contraseña</h2><input id="xemail" type="email" autocomplete="email" placeholder="Tu correo de Monstruito"><input id="xcode" placeholder="Código de recuperación"><input id="xnew" type="password" autocomplete="new-password" placeholder="Contraseña nueva (mínimo 6)"><button class="btn" onclick="doRecover()">Cambiar contraseña</button><a class="authlink" onclick="login('','login')">Volver a iniciar sesión</a>`
+ :`<h2>Iniciar sesión</h2><input id="lemail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña"><button class="btn" onclick="doLogin()">Entrar</button><a class="authlink" onclick="login('','recover')">¿Olvidaste tu contraseña?</a>`;
+ $('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div><div style="margin-left:auto;font-weight:700">Tu gente, tus momentos</div></div></div>
+<div class="wrap"><div class="card authcard"><div class="mascotcard"><img src="${MASCOT}" alt="Monstruito"><div><h2>¡Hola! Soy Monstruito 👁️</h2><p class="muted">Entra o crea tu cuenta para ver tu gente, mensajes, directos y juegos.</p><p id="serverStatusLogin" class="muted"></p></div></div>
+<div class="authtabs"><button class="${authTab=='login'?'on':''}" onclick="login('','login')">Iniciar sesión</button><button class="${authTab=='register'?'on':''}" onclick="login('','register')">Crear cuenta</button></div>
+${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${m?err(m):''}${form}</div>
+<div class="loginhero"><div class="hero">${mascotImg()}<div class="logo" style="font-size:52px">${logoHtml()}</div><h1>Tu gente, con Monstruito</h1><p>Historias, vídeos, directos, llamadas, grupos, tu tablón, tus fotos y tus mensajes.</p></div></div></div>`}
+async function doRecover(){try{const r=await api('resetPassword',{email:$('#xemail').value,code:$('#xcode').value,new:$('#xnew').value});alert('Contraseña cambiada ✔ Guarda tu código de recuperación nuevo:\n\n'+r.recoveryCode);login('Contraseña cambiada. Ya puedes entrar.','login')}catch(e){login(e,'recover')}}
+function clearSessionLocal(){try{const b=window.MonstruitoNative||window.OndaNative;if(b&&b.clearSession)b.clearSession()}catch(e){}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');localStorage.removeItem('onda_me')}
 function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);login('Modo guardado: '+mode)}
 async function doLogin(){try{
- const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('inicio')}catch(e){login(e)}}
+ const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('inicio')}catch(e){login(e,'login')}}
 async function doRegister(){try{
- const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value,inviteCode:($('#rinvite')?$('#rinvite').value:'')});if(r.recoveryCode)alert('Guarda tu código de recuperación en un sitio seguro:\n\n'+r.recoveryCode+'\n\nSirve si olvidas tu contraseña. No lo compartas.');localStorage.removeItem('onda_invite');pendingInvite='';token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('perfil')}catch(e){login(e)}}
-function logout(){try{if(window.MonstruitoNative||window.OndaNative&&(window.MonstruitoNative||window.OndaNative).clearSession)(window.MonstruitoNative||window.OndaNative).clearSession()}catch(e){}chatGen++;dmGen++;if(typeof callCleanup=='function')callCleanup(true);if(typeof liveCleanup=='function')liveCleanup(true);if(typeof stopCallPolling=='function')stopCallPolling();if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(badgeTimer){clearInterval(badgeTimer);badgeTimer=null}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');login()}
+ const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value,inviteCode:($('#rinvite')?$('#rinvite').value:'')});if(r.recoveryCode)alert('Guarda tu código de recuperación en un sitio seguro:\n\n'+r.recoveryCode+'\n\nSirve si olvidas tu contraseña. No lo compartas.');localStorage.removeItem('onda_invite');pendingInvite='';token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('perfil')}catch(e){login(e,'register')}}
+function logout(){chatGen++;dmGen++;if(typeof callCleanup=='function')callCleanup(true);if(typeof liveCleanup=='function')liveCleanup(true);if(typeof stopCallPolling=='function')stopCallPolling();if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(badgeTimer){clearInterval(badgeTimer);badgeTimer=null}clearSessionLocal();login('Sesión cerrada.','login')}
 function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=dataSaver()?720:1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',dataSaver()?0.62:0.82))};img.src=URL.createObjectURL(f)}
 function relTime(ts){if(!ts)return'';const s=Math.max(0,(Date.now()-ts)/1000);if(s<3600)return'Hace '+Math.max(1,Math.floor(s/60))+' min';if(s<86400)return'Hace '+Math.floor(s/3600)+'h';return date(ts)}
 function postCard(p){const sharedKind={post:'una publicación',photo:'una foto',video:'un vídeo'}[p.shared_kind]||'';
@@ -2558,12 +2558,15 @@ async function saveProfile(){try{const r=await api('updateProfile',{name:$('#sna
 async function changePass(){try{await api('changePass',{old:$('#oldp').value,new:$('#newp').value});alert('Contraseña cambiada')}catch(e){alert(e)}}
 function saveMode2(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||DEFAULT_SERVER;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);logout()}
 (async()=>{try{if(location.protocol=='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(e){}
- try{const _screen=new URLSearchParams(location.search).get('screen');if(_screen)localStorage.setItem('onda_pending_screen',_screen);
-  if(mode=='online'&&token){const _cm=loadMeCache();const _ps=localStorage.getItem('onda_pending_screen');localStorage.removeItem('onda_pending_screen');
-   if(_cm){me=_cm;go(_ps||'inicio');api('me').then(r=>{me=r.me;saveMeCache()}).catch(e=>{if(String(e).includes('sesión')||String(e).includes('Inicia'))logout()});return}
-   me=(await api('me')).me;go(_ps||'inicio')}
-  else if(mode=='local'&&localStorage.getItem('forti_local_me')){me=(await api('me')).me;go('inicio')}
-  else login()}catch(e){const cachedMe=(mode=='online'&&token)?loadMeCache():null;if(cachedMe){me=cachedMe;go('inicio')}else login()}})();
+ const _screen=new URLSearchParams(location.search).get('screen');if(_screen)localStorage.setItem('onda_pending_screen',_screen);
+ if(mode!='online'){if(localStorage.getItem('forti_local_me')){try{me=(await api('me')).me;go('inicio');return}catch(e){}}login('','login');return}
+ if(!token){login('','login');return}
+ const _cm=loadMeCache();const _ps=localStorage.getItem('onda_pending_screen');localStorage.removeItem('onda_pending_screen');
+ if(_cm&&_cm.id){me=_cm;go(_ps||'inicio');api('me').then(r=>{me=r.me;saveMeCache();nativeSession()}).catch(e=>{if(String(e).startsWith('AUTH_REQUIRED')){clearSessionLocal();login('Tu sesión había caducado. Inicia sesión otra vez.','login')}});return}
+ login('Comprobando tu sesión guardada… también puedes entrar aquí.','login');
+ try{const r=await api('me');if(view=='login'&&token){me=r.me;saveMeCache();nativeSession();go(_ps||'inicio')}}
+ catch(e){if(String(e).startsWith('AUTH_REQUIRED')){clearSessionLocal();login('Tu sesión había caducado. Inicia sesión otra vez.','login')}else if(view=='login')login('No se pudo comprobar la sesión guardada. Revisa tu conexión o inicia sesión.','login')}
+})();
 if(mode=='online')fetch(server.replace(/\/$/,'')+'/health').then(r=>{if(r.ok)serverAwakeUntil=Date.now()+5*60*1000}).catch(()=>{});
 function toggleBigText(){document.body.classList.toggle('bigtext');localStorage.setItem('onda_bigtext',document.body.classList.contains('bigtext')?'1':'');settings()}
 function cycleTheme(){const cur=localStorage.getItem('onda_theme')||'';const next=cur==''?'theme-turquesa':cur=='theme-turquesa'?'theme-rosa':cur=='theme-rosa'?'theme-naranja':'';

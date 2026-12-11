@@ -853,6 +853,7 @@ def _is_conn_error(e):
  return any(x in m for x in _CONN_ERR_MSGS)
 # Acciones que se pueden reintentar enteras sin duplicar nada: lecturas y
 # login (crear otro token es inocuo). El resto no se reintenta a ciegas.
+class AuthRequired(ValueError): pass
 SAFE_RETRY_ACTIONS={"login","me","feed","profilePosts","chatHistory","chatRooms",
  "messages","conversations","notifications","stories","comments","people",
  "profile","photos","albums","groups","groupPosts","events","polls","saved",
@@ -1557,7 +1558,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":23,"dbIpv4":True,"poolerFix":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":24,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1682,7 +1683,7 @@ class H(BaseHTTPRequestHandler):
    tok=(self.headers.get("Authorization","").replace("Bearer ","") or d.get("token",""))
    if tok: me=token_uid(c,tok)
    def need():
-    if not me: raise ValueError("Inicia sesión")
+    if not me: raise AuthRequired("Inicia sesión")
    if me and a not in ("callPoll","gameState","gameMove","zombieState","zombieMove","pokerState","pokerVoicePoll","livePoll","liveState","typing"):
     _now=time.time()
     if _now-LAST_SEEN_WRITE.get(me,0)>60:  # v14 throttle 60 s
@@ -2697,7 +2698,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":23,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":24,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2941,6 +2942,8 @@ class H(BaseHTTPRequestHandler):
     print("DB conexión caída en",a,":",type(e).__name__,flush=True); _db_mark_down(type(e).__name__)
     self.sendj({"error":"Conexión interrumpida, reintentando…",
      "retry":a in SAFE_RETRY_ACTIONS},503)
+   elif isinstance(e,AuthRequired):
+    self.sendj({"error":str(e),"authRequired":True},401)
    elif isinstance(e,ValueError):
     self.sendj({"error":str(e)},400)
    else:
