@@ -826,10 +826,10 @@ _CONN_ERR_MSGS=("ssl connection has been closed","consuming input failed",
  "server closed the connection","connection is closed","connection already closed",
  "connection reset","broken pipe","terminating connection","connection timed out",
  "could not connect","connection refused","eof detected","the connection is lost",
- "connection not open","no connection to the server")
+ "connection not open","no connection to the server","couldn't get a connection")
 def _is_conn_error(e):
  if isinstance(e,DbConnError): return True
- if type(e).__name__ in ("OperationalError","InterfaceError"): return True
+ if type(e).__name__ in ("OperationalError","InterfaceError","PoolTimeout"): return True
  m=str(e).lower()
  return any(x in m for x in _CONN_ERR_MSGS)
 # Acciones que se pueden reintentar enteras sin duplicar nada: lecturas y
@@ -866,9 +866,9 @@ class _Pg:
   self._checkout()
  def _checkout(self):
   try:
-   self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=15)
+   self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=8)
    if getattr(self._c,"closed",0) or getattr(self._c,"broken",False):
-    self._discard(); self._c=self._pool.getconn(timeout=15)
+    self._discard(); self._c=self._pool.getconn(timeout=8)
   except Exception as e:
    if _is_conn_error(e): raise DbConnError(str(e))
    # Sin pool (p. ej. falta psycopg_pool): conexión directa, como antes.
@@ -1386,7 +1386,7 @@ class H(BaseHTTPRequestHandler):
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v19').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":19,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":20,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2519,7 +2519,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":19,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":20,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),

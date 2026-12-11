@@ -29,7 +29,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid #9db8ce;border-ra
 .chatbubble{background:#fff;border:1px solid #d7e5f2;border-radius:10px;padding:8px 10px;flex:1;word-break:break-word}
 .chatmsg.me .chatbubble{background:#cfe8ff}.roomgrid{display:flex;flex-wrap:wrap;gap:6px}.roomgrid button{border:1px solid #9db8ce;background:#eef5fb;color:#125a96;border-radius:14px;padding:7px 10px;cursor:pointer;font-weight:bold}.roomgrid button.on{background:#2373b5;color:#fff}
 .bottomnav{display:none}@media(max-width:720px){.bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#125a96;z-index:6}.bottomnav button{flex:1;background:none;border:0;color:#fff;padding:12px 2px;font-size:11px;font-weight:bold}}
-.connecting{position:fixed;inset:0;background:#125a96e8;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}.connecting .box{background:#fff;border-radius:10px;padding:26px;max-width:420px;text-align:center}.spin{width:42px;height:42px;border:5px solid #cfe8ff;border-top-color:#2373b5;border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.connecting{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:50;display:none;justify-content:center;pointer-events:none}.connecting .box{pointer-events:auto;background:#fff;border-radius:16px;padding:12px 14px;max-width:520px;width:100%;text-align:left;box-shadow:0 10px 34px #0005;display:flex;gap:10px;align-items:center}.connecting .box h2{font-size:16px;margin:0}.connecting .box p{margin:2px 0;font-size:13px}.connecting .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.connecting .acts button{border:0;border-radius:999px;padding:7px 11px;font-weight:700;background:#ede9fe;color:#4c1d95}.spin{width:42px;height:42px;border:5px solid #cfe8ff;border-top-color:#2373b5;border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .pkhero{background:linear-gradient(135deg,#14532d,#1d7a43 55%,#0b3d20);color:#fff;border-radius:12px;padding:20px;margin-bottom:12px;box-shadow:inset 0 0 0 3px #ffffff22,0 4px 14px #0003}
 .pktable{position:relative;background:radial-gradient(ellipse at center,#2e9e5b 0%,#1d7a43 55%,#0f5529 100%);border:12px solid #6b3f1d;border-radius:50%/42%;min-height:430px;margin:16px 4px;box-shadow:inset 0 0 60px #0008,0 6px 18px #0004;color:#fff}
 @media(max-width:720px){.pktable{min-height:500px;border-width:8px;border-radius:46%/38%}}
@@ -157,7 +157,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--turq);border-col
 .bottomnav button.on{color:var(--vio2)}
 .bottomnav button.on .ic{filter:drop-shadow(0 3px 0 var(--coral))}
 .badge{background:var(--coral)}
-.connecting{background:linear-gradient(150deg,#4c1d95ee,#0e7490ee)}
+
 .spin{border-color:#e9e2fb;border-top-color:var(--coral)}
 .roomgrid button{background:#f3edfb;color:var(--vio);border-color:#ddd0f5}
 .roomgrid button.on{background:linear-gradient(100deg,var(--vio2),var(--turq));color:#fff;border-color:transparent}
@@ -1068,27 +1068,45 @@ async function localApi(a,d){
  throw'Acción no válida';
 }
 let serverAwakeUntil=0;
-function showConnecting(txt){let el=document.getElementById('connecting');if(!el){el=document.createElement('div');el.id='connecting';el.className='connecting';document.body.appendChild(el)}el.innerHTML=`<div class="box"><div class="logo" style="color:#4c1d95"><span class="wave"><i></i><i></i></span>Monstruito<span class="dot">.</span></div><div class="spin"></div><h2>Conectando con el servidor</h2><p>${esc(txt||'Conectando con el servidor, puede tardar hasta un minuto la primera vez')}</p><p class="muted">No cierres la app, estamos despertando el servidor…</p></div>`;el.style.display='flex'}
-function hideConnecting(){const el=document.getElementById('connecting');if(el)el.style.display='none'}
+// v20: el aviso de conexión NUNCA bloquea la pantalla. Antes era un modal
+// sin límite: cada petición lenta (>2,5 s) lo mostraba, los reintentos
+// encadenaban esperas de minutos (65 s x3 + wakeServer 9 intentos) y las
+// peticiones simultáneas lo reabrían al terminar otra. Ahora es una
+// tarjeta pequeña arriba, se quita sola a los 12 s, no reaparece durante
+// 45 s y deja seguir viendo la copia guardada o reintentar.
+let connShownAt=0,connSuppressUntil=0,connHideTimer=null,connPending=0;
+function showConnecting(txt){
+ const now=Date.now();
+ if(now<connSuppressUntil)return;
+ let el=document.getElementById('connecting');
+ if(!el){el=document.createElement('div');el.id='connecting';el.className='connecting';document.body.appendChild(el)}
+ if(el.style.display=='flex'&&now-connShownAt<12000)return; // ya visible: no reiniciar
+ connShownAt=now;
+ el.innerHTML=`<div class="box"><div class="spin" style="width:26px;height:26px;border-width:4px;margin:0;flex:none"></div><div style="flex:1"><h2>Conectando con el servidor…</h2><p>${esc(txt||'Puede tardar unos segundos si estaba dormido. Puedes seguir viendo lo guardado.')}</p><div class="acts"><button onclick="dismissConnecting()">Seguir viendo</button><button onclick="retryConnecting()">Reintentar</button></div></div></div>`;
+ el.style.display='flex';
+ clearTimeout(connHideTimer);
+ connHideTimer=setTimeout(()=>{hideConnecting();connSuppressUntil=Date.now()+45000},12000);
+}
+function hideConnecting(){const el=document.getElementById('connecting');if(el)el.style.display='none';clearTimeout(connHideTimer)}
+function dismissConnecting(){hideConnecting();connSuppressUntil=Date.now()+60000}
+function retryConnecting(){connSuppressUntil=0;hideConnecting();fetch(server.replace(/\/$/,'')+'/health').then(r=>{if(r.ok){serverAwakeUntil=Date.now()+5*60*1000;hideOfflineBar();if(me)go(view)}}).catch(()=>showConnecting('Sigue sin responder. Revisa tu conexión o espera unos segundos.'))}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fetchTimeout(url,opts,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{return await fetch(url,{...opts,signal:c.signal})}finally{clearTimeout(t)}}
 async function wakeServer(silent){
- if(Date.now()<serverAwakeUntil)return;
+ if(Date.now()<serverAwakeUntil)return true;
  const base=server.replace(/\/$/,'');
- for(let i=0;i<9;i++){
-   if(!silent)showConnecting(i==0?'Conectando con el servidor, puede tardar hasta un minuto la primera vez':'Sigue conectando con el servidor, puede tardar hasta un minuto la primera vez (intento '+(i+1)+')');
-   try{const r=await fetchTimeout(base+'/health',{},12000);if(r.ok){serverAwakeUntil=Date.now()+5*60*1000;if(!silent)hideConnecting();return}}catch(e){}
-   await sleep(4000);
+ for(let i=0;i<4;i++){
+   try{const r=await fetchTimeout(base+'/health',{},8000);if(r.ok){serverAwakeUntil=Date.now()+5*60*1000;hideConnecting();return true}}catch(e){}
+   await sleep(2000);
  }
- if(!silent)hideConnecting();
- throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
+ return false; // nunca lanza: quien llama decide, sin bloquear la pantalla
 }
 const SAFE_RETRY=new Set(['login','me','feed','profilePosts','chatHistory','chatRooms','messages','conversations','notifications','stories','comments','people','profile','photos','albums','groups','groupPosts','events','polls','saved','searchAll','leaderboards','badges','exportData','backupInfo','getPrivacy','getNotifPrefs','myInvites','myReports','myTickets','moderationList','chatBlocked','inviteInfo','pushStatus','gameList','zombieList','pokerList','pokerBalance','liveList','typing']);
 const _apiInFlight=new Map();
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
  if(!navigator.onLine)throw'Sin conexión a Internet';
- const silent=(a=='chatHistory'||a=='messages'||a=='notifications'||a=='gameState'||a=='gameMove'||a=='pokerState'||a=='callPoll'||a=='livePoll'||a=='liveState'||a=='stories'||a=='typing'||a=='msgReact'||a=='reportUser');
+ const silent=['chatHistory','messages','notifications','gameState','gameMove','pokerState','callPoll','livePoll','liveState','stories','typing','msgReact','reportUser','feed','people','conversations','chatRooms','groups','events','polls','leaderboards','badges','liveList','gameList','zombieList','pokerList','saved','searchAll','comments','profile','profilePosts','photos','albums','me'].includes(a);
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  // v19: lecturas idénticas simultáneas comparten una sola petición.
  const dedup=SAFE_RETRY.has(a)&&!d.wait;
@@ -1106,7 +1124,7 @@ async function api(a,d={}){
   try{
    for(let i=0;i<3;i++){
     try{
-     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:65000);
+     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:20000);
      const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;
      if(r.ok){if(!silent)hideConnecting();return j}
      if((r.status==503&&j.retry)&&i<2){
@@ -1120,7 +1138,7 @@ async function api(a,d={}){
      serverAwakeUntil=0;
      if(SAFE_RETRY.has(a)&&i<2){
       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
-      await sleep(1000*(i+1));await wakeServer(silent);continue;
+      await sleep(1000*(i+1));wakeServer(true);continue;
      }
      if(!silent)hideConnecting();
      throw SAFE_RETRY.has(a)?'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.':'Conexión interrumpida. Revisa si se guardó antes de repetirlo.';
@@ -1556,14 +1574,14 @@ function chatAppend(msgs){
 async function chatView(room){view='chat';chatRoom=room||'internacional';localStorage.setItem('forti_chat_room',chatRoom);replyState.chat=null;
  const gen=++chatGen;
  const cached=cacheLoad('onda_chat_'+chatRoom);let r,offline=false;
- if(cached.length){r={messages:cached,roomName:(ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom,online:[],onlineCount:0,roomCounts:{},blocked:[]};offline=true}
+ if(cached.length){r={messages:cached,roomName:(ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom,online:[],onlineCount:null,roomCounts:{},blocked:[]};offline=false}
  else{try{r=await api('chatHistory',{room:chatRoom});cacheSave('onda_chat_'+chatRoom,r.messages||[])}
   catch(e){r={messages:[],roomName:(ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom,online:[],onlineCount:0,roomCounts:{},blocked:[]};offline=true}}
  chatData=r;chatLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
  (r.online||[]).forEach(u=>cacheAvatar(u.id,u.photo));
  shell(`<div class="convwrap">
  ${offlineBarHtml(offline)}
- <div class="convhead"><h2>💬 ${esc(r.roomName||chatRoom)}</h2><span class="muted" id="chatOnline">🟢 ${r.onlineCount||0} en línea</span></div>
+ <div class="convhead"><h2>💬 ${esc(r.roomName||chatRoom)}</h2><span class="muted" id="chatOnline">${r.onlineCount==null?'🟡 conectando…':'🟢 '+r.onlineCount+' en línea'}</span></div>
  <div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}${r.roomCounts&&r.roomCounts[x[0]]?' ('+r.roomCounts[x[0]]+')':''}</button>`).join('')}</div>
  <div class="muted" id="chatPeople" style="padding:2px 4px">${(r.online||[]).map(u=>`${countryLabel(u.country)} ${esc(u.name)}`).join(' · ')}</div>
  <div class="typingline" id="chatTyping" style="display:none"></div>
@@ -2107,14 +2125,14 @@ let callState=null,incomingCall=null,callPollTimer=null,callPollBusy=false;
 function parseMaybe(v){if(typeof v=='string'){try{return JSON.parse(v)}catch(e){return v}}return v}
 function mediaError(e,video){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return 'Tu navegador no permite usar el micrófono'+(video?' y la cámara':'')+' aquí. Abre Monstruito en un navegador actualizado y con conexión segura (https).';
- if(e&&e.name=='NotAllowedError')return 'Monstruito no tiene permiso para usar '+(video?'la cámara y el micrófono':'el micrófono')+'. Activa el permiso en los ajustes del navegador o del móvil y vuelve a intentarlo.';
+ if(e&&e.name=='NotAllowedError')return 'Monstruito no tiene permiso para usar '+(video?'la cámara y el micrófono':'el micrófono')+'. En el móvil: Ajustes > Aplicaciones > Monstruito > Permisos > activa Cámara y Micrófono. Luego pulsa otra vez «Probar mi cámara».';
  if(e&&e.name=='NotFoundError')return video?'No se encontró cámara o micrófono en este dispositivo.':'No se encontró micrófono en este dispositivo.';
  if(e&&e.name=='NotReadableError')return 'La cámara o el micrófono están ocupados por otra app. Ciérrala y vuelve a intentarlo.';
  return 'No se pudo acceder a '+(video?'la cámara':'el micrófono')+': '+((e&&e.message)||e)}
 async function getMedia(video,facing){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw mediaError(null,video);
  if(!window.isSecureContext)throw 'La cámara necesita un origen seguro. Actualiza Monstruito a la última APK o abre la web con https.';
  const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
- try{return await navigator.mediaDevices.getUserMedia({audio,video:video?{facingMode:{ideal:facing||'user'},width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}}:false})}
+ try{return await navigator.mediaDevices.getUserMedia({audio,video:video?{facingMode:{ideal:facing||'user'},width:{ideal:480},height:{ideal:854},frameRate:{ideal:24,max:30}}:false})}
  catch(e){if(e&&(e.name=='OverconstrainedError'||e.name=='ConstraintNotSatisfiedError')){
    try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:facing||'user'}:false})}catch(e2){throw mediaError(e2,video)}}
   throw mediaError(e,video)}}
@@ -2220,10 +2238,11 @@ let liveS=null,liveCache=[],livePreview=null;
 const LIVE_MAX=8;
 function liveCount(l){return l?(l.viewerCount!==undefined?l.viewerCount:(Array.isArray(l.viewers)?l.viewers.length:(+l.viewers||0))):0}
 function livePeople(l){return l&&Array.isArray(l.viewers)?l.viewers:[]}
-async function liveView(){view='directos';let lives=[],errMsg='';
+async function liveView(){view='directos';let lives=liveCache||[],errMsg='';
  if(mode=='local')errMsg='Los directos necesitan el modo online, para que otra gente pueda verte. Actívalo en Ajustes > Conexión.';
- else{try{lives=(await api('liveList')).lives||[]}catch(e){errMsg=String(e)}}
- liveCache=lives;
+ // v20: dibujar YA (cámara usable al instante); la lista llega después
+ // en segundo plano y no bloquea probar la cámara ni empezar.
+ if(mode!='local'){api('liveList').then(r=>{liveCache=r.lives||[];if(view=='directos'&&!liveS&&!livePreview)liveView()}).catch(()=>{})}
  shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>🔴 Directos</h2>
  <p class="muted">Primero verás tu cara en vista previa. Al emitir, otra gente podrá unirse desde esta lista o con tu código. Directo de móvil a móvil: máximo ${LIVE_MAX} espectadores, va mejor con 2-5.</p>
@@ -2231,9 +2250,10 @@ async function liveView(){view='directos';let lives=[],errMsg='';
  <input id="liveTitle" placeholder="Título de tu directo (ej. Hablando un rato)" maxlength="80" value="${esc(livePreview?livePreview.title:'')}">
  <div id="livePreviewBox">${livePreview?livePreviewHtml():'<div class="liveempty">📷 Pulsa «Probar mi cámara» y comprueba que se ve tu cara antes de emitir.</div>'}</div>
  <div class="livecontrols">
-  <button class="btn" onclick="livePrepare()">${livePreview?'📷 Cámara lista':'📷 Probar mi cámara'}</button>
-  <button class="btn" ${livePreview?'':'disabled'} onclick="startLive()">🔴 Empezar directo</button>
+  <button class="btn" id="livePrepareBtn" onclick="livePrepare()">${livePreview?'📷 Cámara lista':'📷 Probar mi cámara'}</button>
+  <button class="btn" onclick="startLive()">🔴 Empezar directo</button>
  </div>
+ <p class="muted" id="liveStatus">${livePreview?'✅ Cámara lista: ya puedes empezar el directo.':'Pulsa «Probar mi cámara» y acepta los permisos de cámara y micrófono. Si pulsas «Empezar directo» te los pedirá primero.'}</p>
  <div class="livejoin"><input id="liveCode" placeholder="Código del directo (ej. A1B2C3D4)" maxlength="16" autocomplete="off"><button class="btn2" onclick="joinLiveCode()">Unirme con código</button>
  <button class="btn2" onclick="liveView()">↻ Actualizar lista</button></div></div>
  ${lives.length?lives.map(l=>`<div class="card"><span class="livedot">EN DIRECTO</span>
@@ -2252,14 +2272,33 @@ function livePreviewHtml(){return `<div class="livewrap"><video class="livevid $
  <button class="btn2" onclick="liveToggleCam(true)">${livePreview.camOff?'🚫 Cámara apagada':'🎥 Cámara'}</button>
  <button class="btn2" onclick="liveCancelPreview()">Cancelar</button></div>`}
 function attachLivePreview(){const v=$('#livePreviewVideo');if(v&&livePreview&&v.srcObject!==livePreview.stream){v.srcObject=livePreview.stream;v.play().catch(()=>{})}}
+function liveSetStatus(t){const el=$('#liveStatus');if(el)el.textContent=t}
+function nativeMediaPerm(){return new Promise(res=>{
+ try{const b=window.MonstruitoNative||window.OndaNative;
+  if(!b||!b.requestMediaPermissions)return res(true);
+  window.__mediaPerm=ok=>res(!!ok);
+  b.requestMediaPermissions();
+  setTimeout(()=>res(true),20000);
+ }catch(e){res(true)}})}
+let livePreparing=false;
 async function livePrepare(){
- if(mode=='local'){alert('Los directos necesitan el modo online. Actívalo en Ajustes > Conexión.');return}
- if(livePreview){attachLivePreview();return}
+ if(mode=='local'){liveSetStatus('Los directos necesitan el modo online. Actívalo en Ajustes > Conexión.');return false}
+ if(livePreview){attachLivePreview();return true}
+ if(livePreparing)return false;
+ livePreparing=true;
+ const btn=$('#livePrepareBtn');if(btn){btn.disabled=true;btn.textContent='📷 Pidiendo permiso…'}
+ liveSetStatus('Acepta los permisos de cámara y micrófono cuando el móvil los pida…');
  const title=($('#liveTitle')?$('#liveTitle').value.trim():'')||('Directo de '+me.name);
- try{const stream=await getMedia(true,'user');
+ try{
+  const permOk=await nativeMediaPerm();
+  if(!permOk)throw 'Permiso denegado. Activa Cámara y Micrófono en Ajustes > Aplicaciones > Monstruito > Permisos y pulsa otra vez «Probar mi cámara».';
+  const stream=await Promise.race([getMedia(true,'user'),
+   sleep(15000).then(()=>{throw 'La cámara tarda demasiado en arrancar. Cierra otras apps que la usen y pulsa otra vez «Probar mi cámara».'})]);
   if(!stream.getVideoTracks().length){stream.getTracks().forEach(t=>t.stop());throw 'No se encontró una cámara usable en este móvil.'}
-  livePreview={stream,title,facing:'user',muted:false,camOff:false};liveView();
- }catch(e){alert(e)}}
+  livePreview={stream,title,facing:'user',muted:false,camOff:false};livePreparing=false;liveView();return true;
+ }catch(e){livePreparing=false;
+  if(btn){btn.disabled=false;btn.textContent='📷 Probar mi cámara'}
+  liveSetStatus('⚠️ '+e);return false}}
 function liveCancelPreview(){if(livePreview){livePreview.stream.getTracks().forEach(t=>t.stop());livePreview=null}liveView()}
 function liveLocalState(){return liveS&&liveS.stream?liveS:livePreview}
 function liveToggleMute(preview){const st=liveLocalState();if(!st||!st.stream)return;st.muted=!st.muted;
@@ -2280,14 +2319,14 @@ async function liveFlip(preview){const st=liveLocalState();if(!st||!st.stream)re
 async function startLive(){
  if(!livePreview){await livePrepare();if(!livePreview)return}
  const title=($('#liveTitle')?$('#liveTitle').value.trim():'')||livePreview.title||('Directo de '+me.name);
- try{const r=await api('liveCreate',{title});const live=r.state||r;
+ liveSetStatus('Creando tu directo… si el servidor estaba dormido puede tardar unos segundos. Tu cámara sigue lista.');try{const r=await api('liveCreate',{title});const live=r.state||r;
   liveS={id:live.id||r.live,title:live.title||title,host:me.id,hostName:me.name,isHost:true,
    stream:livePreview.stream,facing:livePreview.facing,muted:livePreview.muted,camOff:livePreview.camOff,
    pc:null,pcs:{},guestPcs:{},speakerPcs:{},guestStreams:{},iceQ:{},remoteIce:[],remoteStream:null,
    timers:[],seenC:new Set(),seenR:new Set(),lastCounts:{},firstState:true,viewers:0,people:[],requests:[],speakers:[],
    isSpeaker:false,speakRequested:false,status:'Estás en directo. Comparte el código para que se una gente.',stateBusy:false,sigBusy:false,reconnects:0};
   livePreview=null;liveRoom();
- }catch(e){alert('Tu cámara funciona, pero no se pudo crear el directo: '+e+'\nLa vista previa sigue abierta para reintentar.')}}
+ }catch(e){liveSetStatus('⚠️ Tu cámara funciona, pero no se pudo crear el directo: '+e+' La vista previa sigue abierta: pulsa otra vez «Empezar directo».')}}
 async function joinLiveCode(){const c=($('#liveCode')?$('#liveCode').value.trim().toUpperCase():'');
  if(!c){alert('Escribe el código del directo.');return}joinLiveById(c)}
 async function joinLiveById(id){
