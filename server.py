@@ -1,11 +1,69 @@
 #!/usr/bin/env python3
 # Forti backend seguro: solo stdlib, SQLite parametrizado, PBKDF2, tokens aleatorios.
-import os, json, sqlite3, hashlib, hmac, secrets, base64, time
+import os, json, sqlite3, hashlib, hmac, secrets, base64, time, math, random, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 DB=os.environ.get("FORTI_DB","/tmp/forti.db")
 COUNTRIES={"ES":"España","MX":"México","AR":"Argentina","CO":"Colombia","CL":"Chile","PE":"Perú","VE":"Venezuela","EC":"Ecuador","BO":"Bolivia","PY":"Paraguay","UY":"Uruguay","GT":"Guatemala","CU":"Cuba","DO":"República Dominicana","HN":"Honduras","NI":"Nicaragua","SV":"El Salvador","CR":"Costa Rica","PA":"Panamá","PR":"Puerto Rico","US":"Estados Unidos","BR":"Brasil","OT":"Otro país"}
 ROOMS={"internacional":"🌍 Internacional","espana":"🇪🇸 España","mexico":"🇲🇽 México","argentina":"🇦🇷 Argentina","colombia":"🇨🇴 Colombia","chile":"🇨🇱 Chile","peru":"🇵🇪 Perú","venezuela":"🇻🇪 Venezuela","ecuador":"🇪🇨 Ecuador","bolivia":"🇧🇴 Bolivia","paraguay":"🇵🇾 Paraguay","uruguay":"🇺🇾 Uruguay","guatemala":"🇬🇹 Guatemala","cuba":"🇨🇺 Cuba","dominicana":"🇩🇴 República Dominicana","honduras":"🇭🇳 Honduras","nicaragua":"🇳🇮 Nicaragua","salvador":"🇸🇻 El Salvador","costarica":"🇨🇷 Costa Rica","panama":"🇵🇦 Panamá","puertorico":"🇵🇷 Puerto Rico","usa":"🇺🇸 Estados Unidos","brasil":"🇧🇷 Brasil","resto":"🌐 Resto del mundo"}
+
+# ---- Juego multijugador: Arena de Estrellas (estado en memoria, validado en servidor) ----
+GAME_LOCK=threading.Lock(); GAME_ROOMS={}
+GAME_W,GAME_H=1000,600
+def game_cleanup(now):
+ for code in list(GAME_ROOMS):
+  r=GAME_ROOMS[code]
+  if now-r["created"]>1800 or (r["status"]=="finished" and now-r.get("finishedAt",now)>300): del GAME_ROOMS[code]
+def game_spawn(r,golden=False):
+ return {"id":secrets.token_hex(4),"x":random.randint(50,GAME_W-50),"y":random.randint(50,GAME_H-50),"golden":golden,"pts":30 if golden else 10}
+def game_new_room(host,private=True,duration=90):
+ now=time.time(); game_cleanup(now)
+ for _ in range(50):
+  code="".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(6))
+  if code not in GAME_ROOMS: break
+ r={"code":code,"host":host,"private":bool(private),"status":"lobby","duration":max(30,min(180,int(duration or 90))),
+    "created":now,"startsAt":0,"endsAt":0,"finishedAt":0,"players":{},"stars":[],"mines":[],"emotes":[],"winner":None}
+ GAME_ROOMS[code]=r; return r
+def game_add_player(c,r,uid):
+ u=c.execute("SELECT id,name,photo,country FROM users WHERE id=?",(uid,)).fetchone()
+ if not u: raise ValueError("Usuario no encontrado")
+ if uid not in r["players"]:
+  if len(r["players"])>=8: raise ValueError("La sala está llena (máximo 8)")
+  if r["status"]=="finished": raise ValueError("Esa partida ya terminó, crea otra sala")
+  i=len(r["players"])
+  r["players"][uid]={"uid":uid,"name":u["name"],"photo":u["photo"] or "","country":u["country"] or "OT",
+   "x":150+(i%4)*230,"y":150+(i//4)*280,"dir":0,"score":0,"stunUntil":0,"lastMove":time.time(),"lastShot":0,"seen":time.time(),"color":i}
+ else:
+  r["players"][uid]["name"]=u["name"]; r["players"][uid]["photo"]=u["photo"] or ""; r["players"][uid]["seen"]=time.time()
+ return r["players"][uid]
+def game_finish(r):
+ r["status"]="finished"; r["finishedAt"]=time.time()
+ ps=sorted(r["players"].values(),key=lambda x:-x["score"])
+ r["winner"]={"uid":ps[0]["uid"],"name":ps[0]["name"],"score":ps[0]["score"]} if ps else None
+def game_tick(r):
+ now=time.time()
+ if r["status"]=="playing" and now>=r["endsAt"]: game_finish(r)
+ # jugadores desconectados en lobby >2 min fuera (el anfitrión pasa al siguiente)
+ if r["status"]=="lobby":
+  gone=[uid for uid,pl in r["players"].items() if now-pl["seen"]>120]
+  for uid in gone: del r["players"][uid]
+  if gone and r["players"] and r["host"] not in r["players"]: r["host"]=next(iter(r["players"]))
+def game_state(r,me,known_photos=None):
+ game_tick(r); now=time.time(); known=set(known_photos or [])
+ players=[]
+ for pl in sorted(r["players"].values(),key=lambda x:-x["score"]):
+  q={k:pl[k] for k in ("uid","name","country","x","y","dir","score","color")}
+  q["stunned"]=now<pl["stunUntil"]; q["online"]=now-pl["seen"]<15
+  if pl["uid"] not in known: q["photo"]=pl["photo"]
+  players.append(q)
+ return {"code":r["code"],"private":r["private"],"status":r["status"],"host":r["host"],"duration":r["duration"],
+  "secondsLeft":max(0,round(r["endsAt"]-now)) if r["status"]=="playing" else r["duration"],
+  "players":players,"stars":r["stars"],"mines":r["mines"],"emotes":r["emotes"][-12:],"winner":r["winner"],"me":me,"serverTime":now}
+def game_room(code):
+ code=str(code or "").strip().upper()[:10]; r=GAME_ROOMS.get(code)
+ if not r: raise ValueError("Sala no encontrada. Revisa el código")
+ return r
+
 def clean_country(v):
  v=str(v or "ES").strip().upper()[:2]
  return v if v in COUNTRIES else "OT"
@@ -62,7 +120,7 @@ class H(BaseHTTPRequestHandler):
   p=urlparse(self.path).path
   if p in ("/","/index.html") and os.path.exists(WEB):
    b=open(WEB,'rb').read(); self.send_response(200); self.send_header("Content-Type","text/html;charset=utf-8"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
-  elif p=="/health": self.sendj({"ok":True,"service":"forti","version":3,"chat":True,"rooms":list(ROOMS)})
+  elif p=="/health": self.sendj({"ok":True,"service":"forti","version":5,"chat":True,"game":True,"rooms":list(ROOMS)})
   else: self.sendj({"error":"No encontrado"},404)
  def do_POST(self):
   try:
@@ -241,6 +299,79 @@ class H(BaseHTTPRequestHandler):
       counts={r[0]:r[1] for r in c.execute("SELECT room,COUNT(*) FROM chat_presence WHERE ts>? GROUP BY room",(now-45000,)).fetchall()}
       out={"room":room,"roomName":ROOMS[room],"messages":msgs,"online":online,"onlineCount":len(online),"roomCounts":counts,
            "blocked":[dict(r) for r in c.execute("SELECT u.id,u.name,u.photo,u.country FROM blocks b JOIN users u ON u.id=b.b WHERE b.a=?",(me,)).fetchall()]}
+   elif a in ("gameCreate","gameQuick","gameJoin","gameList","gameState","gameStart","gameMove","gameShoot","gameEmote","gameLeave"):
+    need()
+    with GAME_LOCK:
+     now=time.time(); game_cleanup(now)
+     if a=="gameList":
+      out={"rooms":[{"code":r["code"],"status":r["status"],"players":len(r["players"]),"hostName":(r["players"].get(r["host"]) or {}).get("name","?")} for r in GAME_ROOMS.values() if not r["private"] and r["status"]!="finished"]}
+     elif a=="gameCreate":
+      r=game_new_room(me,private=d.get("private",True),duration=d.get("duration",90)); game_add_player(c,r,me); out={"game":game_state(r,me)}
+     elif a=="gameQuick":
+      cand=[r for r in GAME_ROOMS.values() if not r["private"] and r["status"]=="lobby" and len(r["players"])<8]
+      r=cand[0] if cand else game_new_room(me,private=False,duration=90)
+      game_add_player(c,r,me); out={"game":game_state(r,me)}
+     elif a=="gameJoin":
+      r=game_room(d.get("code")); game_add_player(c,r,me); out={"game":game_state(r,me)}
+     else:
+      r=game_room(d.get("code"))
+      if me not in r["players"]: raise ValueError("No estás en esa sala")
+      pl=r["players"][me]; pl["seen"]=now
+      if a=="gameLeave":
+       del r["players"][me]
+       if not r["players"]: GAME_ROOMS.pop(r["code"],None)
+       elif r["host"]==me: r["host"]=next(iter(r["players"]))
+       out={"ok":True}
+      elif a=="gameStart":
+       if r["host"]!=me: raise ValueError("Solo quien creó la sala puede empezar")
+       if r["status"]=="playing": raise ValueError("La partida ya está en marcha")
+       for q in r["players"].values(): q["score"]=0; q["stunUntil"]=0
+       r["stars"]=[game_spawn(r) for _ in range(12)]+[game_spawn(r,True)]
+       r["mines"]=[{"id":secrets.token_hex(4),"x":random.randint(70,GAME_W-70),"y":random.randint(70,GAME_H-70)} for _ in range(5)]
+       r["emotes"]=[]; r["winner"]=None; r["status"]="playing"; r["startsAt"]=now; r["endsAt"]=now+r["duration"]
+       out={"game":game_state(r,me,d.get("knownPhotos"))}
+      elif a=="gameMove":
+       if r["status"]=="playing" and now<r["endsAt"] and now>=pl["stunUntil"]:
+        try: tx,ty=float(d.get("x",pl["x"])),float(d.get("y",pl["y"]))
+        except Exception: raise ValueError("Posición no válida")
+        tx=max(30,min(GAME_W-30,tx)); ty=max(30,min(GAME_H-30,ty))
+        dt=max(0.05,min(1.0,now-pl["lastMove"])); maxd=280*dt+8
+        dx,dy=tx-pl["x"],ty-pl["y"]; dist=math.hypot(dx,dy)
+        if dist>maxd and dist>0: tx=pl["x"]+dx/dist*maxd; ty=pl["y"]+dy/dist*maxd
+        if dist>2: pl["dir"]=math.atan2(dy,dx)
+        pl["x"],pl["y"]=round(tx,1),round(ty,1)
+        # recoger estrellas (puntos solo en servidor)
+        for st in list(r["stars"]):
+         if math.hypot(pl["x"]-st["x"],pl["y"]-st["y"])<48:
+          pl["score"]+=st["pts"]; r["stars"].remove(st); r["stars"].append(game_spawn(r,st["golden"]))
+        # minas: aturden 1,5 s y reaparecen en otro sitio
+        for mn in r["mines"]:
+         if math.hypot(pl["x"]-mn["x"],pl["y"]-mn["y"])<38:
+          pl["stunUntil"]=now+1.5; mn["x"]=random.randint(70,GAME_W-70); mn["y"]=random.randint(70,GAME_H-70); break
+       pl["lastMove"]=now; out={"game":game_state(r,me,d.get("knownPhotos"))}
+      elif a=="gameShoot":
+       hit=None
+       if r["status"]=="playing" and now<r["endsAt"] and now>=pl["stunUntil"] and now-pl["lastShot"]>=1.0:
+        pl["lastShot"]=now
+        try: ang=float(d.get("angle",pl["dir"]))
+        except Exception: ang=pl["dir"]
+        pl["dir"]=ang; best=None
+        for q in r["players"].values():
+         if q["uid"]==me: continue
+         dx,dy=q["x"]-pl["x"],q["y"]-pl["y"]; dist=math.hypot(dx,dy)
+         if dist<190 and dist>0:
+          diff=abs((math.atan2(dy,dx)-ang+math.pi)%(2*math.pi)-math.pi)
+          if diff<0.45 and (best is None or dist<best[0]): best=(dist,q)
+        if best: best[1]["stunUntil"]=now+1.5; hit=best[1]["uid"]; pl["score"]+=5
+       out={"ok":True,"hit":hit,"game":game_state(r,me,d.get("knownPhotos"))}
+      elif a=="gameEmote":
+       text=str(d.get("text","")).strip()
+       if text not in ("👋 ¡Hola!","😂 ¡Ja, ja!","⭐ ¡Esa estrella es mía!","💪 ¡Vamos!","🎉 ¡Bien jugado!","😱 ¡Cuidado!"): raise ValueError("Emote no válido")
+       if r["emotes"] and r["emotes"][-1]["uid"]==me and now-r["emotes"][-1]["ts"]<2: raise ValueError("Espera un poco")
+       r["emotes"].append({"uid":me,"name":pl["name"],"text":text,"ts":now}); r["emotes"]=r["emotes"][-30:]
+       out={"game":game_state(r,me,d.get("knownPhotos"))}
+      else: # gameState
+       out={"game":game_state(r,me,d.get("knownPhotos"))}
    else: raise ValueError("Acción no válida")
    c.commit(); c.close(); self.sendj(out)
   except Exception as e:

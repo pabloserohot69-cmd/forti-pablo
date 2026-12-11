@@ -29,12 +29,25 @@ input,textarea,select{width:100%;padding:10px;border:1px solid #9db8ce;border-ra
 .chatbubble{background:#fff;border:1px solid #d7e5f2;border-radius:10px;padding:8px 10px;flex:1;word-break:break-word}
 .chatmsg.me .chatbubble{background:#cfe8ff}.roomgrid{display:flex;flex-wrap:wrap;gap:6px}.roomgrid button{border:1px solid #9db8ce;background:#eef5fb;color:#125a96;border-radius:14px;padding:7px 10px;cursor:pointer;font-weight:bold}.roomgrid button.on{background:#2373b5;color:#fff}
 .bottomnav{display:none}@media(max-width:720px){.bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#125a96;z-index:6}.bottomnav button{flex:1;background:none;border:0;color:#fff;padding:12px 2px;font-size:11px;font-weight:bold}}
+.connecting{position:fixed;inset:0;background:#125a96e8;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}.connecting .box{background:#fff;border-radius:10px;padding:26px;max-width:420px;text-align:center}.spin{width:42px;height:42px;border:5px solid #cfe8ff;border-top-color:#2373b5;border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=ts=>new Date(ts).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-let server=localStorage.getItem('forti_server')||'https://forti-pablo.onrender.com';
-let mode=localStorage.getItem('forti_mode')||'local'; // local funciona ya; online cuando servidor desplegado
+const DEFAULT_SERVER='https://forti-pablo.onrender.com';
+let server=localStorage.getItem('forti_server')||DEFAULT_SERVER;
+let mode=localStorage.getItem('forti_mode')||'online'; // v4: online por defecto, sin configurar nada
+let migrationNotice='';
+if(!localStorage.getItem('forti_v4')){
+  const hadLocal=!!(localStorage.getItem('forti_local_me')||((()=>{try{return (JSON.parse(localStorage.getItem('forti_db')||'{}').users||[]).length}catch(e){return 0}})()));
+  if(mode!='online'||hadLocal){
+    if(hadLocal)migrationNotice='Ahora Forti entra online por defecto. Tu cuenta local anterior de este móvil no existe en el servidor: regístrate aquí para usar chat y fotos con otra gente. Tus datos locales no se han borrado; siguen guardados en Ajustes > Conexión > Local.';
+    if(localStorage.getItem('forti_token')=='local')localStorage.removeItem('forti_token');
+    mode='online';server=DEFAULT_SERVER;
+    localStorage.setItem('forti_mode','online');localStorage.setItem('forti_server',server);
+  }
+  localStorage.setItem('forti_v4','1');
+}
 let token=localStorage.getItem('forti_token')||'', me=null, view='inicio', curUser=null, curAlbum=null, curPhoto=null, pendingPostPhoto='', pendingProfilePhoto='';
 let chatRoom=localStorage.getItem('forti_chat_room')||'internacional', chatTimer=null, chatLastId=0, chatData=null;
 const COUNTRIES=[['ES','🇪🇸 España'],['MX','🇲🇽 México'],['AR','🇦🇷 Argentina'],['CO','🇨🇴 Colombia'],['CL','🇨🇱 Chile'],['PE','🇵🇪 Perú'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['UY','🇺🇾 Uruguay'],['GT','🇬🇹 Guatemala'],['CU','🇨🇺 Cuba'],['DO','🇩🇴 República Dominicana'],['HN','🇭🇳 Honduras'],['NI','🇳🇮 Nicaragua'],['SV','🇸🇻 El Salvador'],['CR','🇨🇷 Costa Rica'],['PA','🇵🇦 Panamá'],['PR','🇵🇷 Puerto Rico'],['US','🇺🇸 Estados Unidos'],['BR','🇧🇷 Brasil'],['OT','🌐 Otro país']];
@@ -92,39 +105,64 @@ async function localApi(a,d){
   const blockedIds=db.blocks.filter(b=>b.a==myId).map(b=>b.b);
   const messages=db.chat.filter(m=>m.room==room&&m.id>(d.since||0)&&!blockedIds.includes(m.uid)).slice(-100).map(m=>{const u=db.users.find(x=>x.id==m.uid)||{};return{...m,uname:u.name||'?',uphoto:u.photo||'',ucountry:u.country||'OT',countryName:countryLabel(u.country)}});
   return{room,roomName:(ROOMS.find(r=>r[0]==room)||[])[1],messages,online:db.users.map(u=>({...pub(u),room})),onlineCount:db.users.length,roomCounts:{},blocked:db.blocks.filter(b=>b.a==myId).map(b=>pub(db.users.find(u=>u.id==b.b))).filter(Boolean),local:1}}
+ if(a.startsWith('game'))throw'El juego multijugador necesita el modo online';
  throw'Acción no válida';
+}
+let serverAwakeUntil=0;
+function showConnecting(txt){let el=document.getElementById('connecting');if(!el){el=document.createElement('div');el.id='connecting';el.className='connecting';document.body.appendChild(el)}el.innerHTML=`<div class="box"><div class="logo" style="color:#125a96">forti.</div><div class="spin"></div><h2>Conectando con el servidor</h2><p>${esc(txt||'Conectando con el servidor, puede tardar hasta un minuto la primera vez')}</p><p class="muted">No cierres la app, estamos despertando el servidor…</p></div>`;el.style.display='flex'}
+function hideConnecting(){const el=document.getElementById('connecting');if(el)el.style.display='none'}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchTimeout(url,opts,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{return await fetch(url,{...opts,signal:c.signal})}finally{clearTimeout(t)}}
+async function wakeServer(silent){
+ if(Date.now()<serverAwakeUntil)return;
+ const base=server.replace(/\/$/,'');
+ for(let i=0;i<9;i++){
+   if(!silent)showConnecting(i==0?'Conectando con el servidor, puede tardar hasta un minuto la primera vez':'Sigue conectando con el servidor, puede tardar hasta un minuto la primera vez (intento '+(i+1)+')');
+   try{const r=await fetchTimeout(base+'/health',{},12000);if(r.ok){serverAwakeUntil=Date.now()+5*60*1000;if(!silent)hideConnecting();return}}catch(e){}
+   await sleep(4000);
+ }
+ if(!silent)hideConnecting();
+ throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
- let r;try{r=await fetch(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})})}catch(e){throw'No se pudo conectar con el servidor. Revisa la dirección en Ajustes o usa el modo local.'}
- const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'Error del servidor';return j;
+ const silent=(a=='chatHistory'||a=='notifications'||a=='gameState'||a=='gameMove');
+ await wakeServer(silent);
+ let lastErr=null;
+ for(let i=0;i<3;i++){
+   try{
+     if(!silent&&i>0)showConnecting('Conectando con el servidor, puede tardar hasta un minuto la primera vez');
+     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},30000);
+     const j=await r.json().catch(()=>({}));if(!silent)hideConnecting();if(!r.ok)throw j.error||'Error del servidor';return j;
+   }catch(e){lastErr=e;if(typeof e=='string'&&e!='Error del servidor'){if(!silent)hideConnecting();throw e}serverAwakeUntil=0;if(i<2){await sleep(3000);await wakeServer(silent)}}
+ }
+ if(!silent)hideConnecting();
+ throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
 function avatar(u,cls='avatar'){return u&&u.photo?`<img class="${cls}" src="${u.photo}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#125a96;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
 function header(unread=0){return`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div class="nav">
- ${[['inicio','Inicio'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'+(unread?` <span class=badge>${unread}</span>`:'')],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
+ ${[['inicio','Inicio'],['juego','🎮 Juego'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'+(unread?` <span class=badge>${unread}</span>`:'')],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
  <button onclick="logout()">Salir</button></div></div></div>
- <div class="bottomnav">${[['inicio','Inicio'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Avisos']].map(x=>`<button onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
+ <div class="bottomnav">${[['inicio','Inicio'],['juego','🎮 Juego'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Avisos']].map(x=>`<button onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
 async function shell(html){let un=0;try{un=(await api('notifications')).unread}catch(e){} $('#app').innerHTML=header(un)+`<div class="wrap">${html}</div>`;window.scrollTo(0,0)}
 function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
- ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
+ ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
  <p class="muted">Modo: ${mode=='local'?'local en este móvil':'online · '+esc(server)}</p></div></div>`}
 function err(e){return`<div class="err">${esc(e)}</div>`}
-async function go(v){if(v!='chat'&&chatTimer){clearInterval(chatTimer);chatTimer=null}view=v;try{
- if(v=='inicio')return feed(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
+async function go(v){if(v!='chat'&&chatTimer){clearInterval(chatTimer);chatTimer=null}if(v!='juego'&&typeof stopGameTimers=='function')stopGameTimers();view=v;try{
+ if(v=='inicio')return feed(); if(v=='juego')return game?gameScreen():gameView(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
  if(v=='gente')return people(''); if(v=='mensajes')return conversations(); if(v=='notificaciones')return notifications(); if(v=='ajustes')return settings();
 }catch(e){shell(err(e))}}
 function login(msg=''){view='login';$('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div style="margin-left:auto">La red social de tus amigos</div></div></div>
-<div class="wrap"><div class="loginhero"><div class="hero"><div class="logo">forti.</div><h1>Conecta con tus amigos</h1><p>Tu tablón, tus fotos, tus álbumes, tus comentarios y tus mensajes privados, como la red social clásica de antes.</p><p><span class="pill">Tablón</span><span class="pill">Fotos</span><span class="pill">Álbumes</span><span class="pill">Gente</span><span class="pill">Mensajes</span><span class="pill">💬 Chat por países</span></p></div>
-<div><div class="card"><h2>Entra en forti</h2>${msg?err(msg):''}<input id="lemail" placeholder="Correo electrónico"><input id="lpass" type="password" placeholder="Contraseña"><button class="btn" style="width:100%" onclick="doLogin()">Entrar</button></div>
+<div class="wrap"><div class="loginhero"><div class="hero"><div class="logo">forti.</div><h1>Conecta con tus amigos</h1><p>Tu tablón, tus fotos, tus álbumes, tus comentarios y tus mensajes privados, como la red social clásica de antes.</p><p><span class="pill">Tablón</span><span class="pill">Fotos</span><span class="pill">Álbumes</span><span class="pill">Gente</span><span class="pill">Mensajes</span><span class="pill">💬 Chat por países</span><span class="pill">🎮 Juego con amigos</span></p></div>
+<div><div class="card"><h2>Entra en forti</h2>${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${msg?err(msg):''}<div class="ok">🌐 <b>Online ya activado.</b> Solo regístrate o entra: chat por países, fotos y mensajes con otra gente, sin tocar ajustes.</div><input id="lemail" placeholder="Correo electrónico"><input id="lpass" type="password" placeholder="Contraseña"><button class="btn" style="width:100%" onclick="doLogin()">Entrar</button></div>
 <div class="card"><h2>¿No tienes cuenta? Regístrate</h2><input id="rname" placeholder="Nombre y apellidos"><input id="remail" placeholder="Correo electrónico"><input id="rpass" type="password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select><button class="btn" style="width:100%" onclick="doRegister()">Crear mi cuenta</button>
 <p class="muted">Usa una contraseña única, no la de tu correo ni la del banco.</p></div>
-<div class="card"><h2>Modo de conexión</h2><select id="modeSel"><option value="local" ${mode=='local'?'selected':''}>Local en este móvil (funciona ya)</option><option value="online" ${mode=='online'?'selected':''}>Online con servidor (otros móviles)</option></select>
-<input id="serverIn" value="${esc(server)}" placeholder="https://forti-pablo.onrender.com"><button class="btn2" onclick="saveMode()">Guardar modo</button>
-<p class="muted">Online necesita el servidor Forti desplegado. En Ajustes puedes cambiarlo cuando esté activo.</p></div></div></div></div>`}
+</div></div></div>`}
 function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);login('Modo guardado: '+mode)}
-async function doLogin(){try{mode=$('#modeSel')?.value||mode;server=$('#serverIn')?.value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);
+async function doLogin(){try{
  const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('inicio')}catch(e){login(e)}}
-async function doRegister(){try{mode=$('#modeSel')?.value||mode;server=$('#serverIn')?.value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);
+async function doRegister(){try{
  const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('perfil')}catch(e){login(e)}}
 function logout(){if(chatTimer){clearInterval(chatTimer);chatTimer=null}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');login()}
 function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)}
@@ -198,7 +236,7 @@ async function chatView(room){view='chat';chatRoom=room||'internacional';localSt
  const r=await api('chatHistory',{room:chatRoom});chatData=r;
  shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>💬 Chat para hablar entre países</h2>
- ${mode=='local'?`<div class="ok"><b>Modo local en este móvil:</b> aquí solo hablan las cuentas creadas en este teléfono. No es gente real de otros países todavía. Para chat real entre móviles y países, despliega el servidor y pon Ajustes &gt; Online.</div>`
+ ${mode=='local'?`<div class="ok"><b>Modo local en este móvil:</b> aquí solo hablan las cuentas creadas en este teléfono. No es gente real de otros países todavía. Para chat real entre móviles y países, entra en modo online desde Ajustes &gt; Conexión.</div>`
  :`<div class="ok"><b>Modo online:</b> conectado a ${esc(server)}. Aquí habla la gente registrada en ese servidor, de España, México y otros países.</div>`}
  <p class="muted">Elige sala. Tu país: <b>${countryLabel(me.country)}</b> (cámbialo en Ajustes).</p>
  <div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}${r.roomCounts&&r.roomCounts[x[0]]?' ('+r.roomCounts[x[0]]+')':''}</button>`).join('')}</div>
@@ -228,6 +266,164 @@ async function chatReport(id){try{await api('chatReport',{id,reason:'Reportado d
 async function chatBlock(uid){if(confirm('¿Bloquear a esta persona? No verás sus mensajes del chat.')){try{await api('chatBlock',{uid});chatView(chatRoom)}catch(e){alert(e)}}}
 async function chatUnblock(uid){try{await api('chatUnblock',{uid});chatView(chatRoom)}catch(e){alert(e)}}
 
+
+// ---- Juego multijugador: Arena de Estrellas ----
+let game=null, gameTimer=null, gameMoveTimer=null, gameRAF=null, joy={x:0,y:0,on:false}, myPos=null, renderPos={}, photoCache={}, particles=[], bubbles=[];
+const GAME_COLORS=['#2373b5','#e0457b','#2eaa5e','#f39c12','#8e44ad','#16a3a3','#e74c3c','#5d6d7e'];
+function stopGameTimers(){if(gameTimer){clearInterval(gameTimer);gameTimer=null}if(gameMoveTimer){clearInterval(gameMoveTimer);gameMoveTimer=null}if(gameRAF){cancelAnimationFrame(gameRAF);gameRAF=null}}
+async function gameView(){
+ view='juego'; stopGameTimers();
+ if(mode=='local'){shell(`<div class="cols">${side()}<div><div class="card"><h2>🎮 Arena de Estrellas</h2>
+ <p>El juego es <b>multijugador online</b> para jugar con amigos en otros móviles, así que necesita el modo online.</p>
+ <p><button class="btn" onclick="mode='online';server=DEFAULT_SERVER;localStorage.setItem('forti_mode','online');localStorage.setItem('forti_server',server);logout()">Activar online y entrar</button></p></div></div></div>`);return}
+ let pub={rooms:[]}; try{pub=await api('gameList')}catch(e){}
+ shell(`<div class="cols">${side()}<div>
+ <div class="card" style="background:linear-gradient(135deg,#0b2a4a,#2373b5 60%,#5da9dd);color:#fff">
+ <h1 style="color:#fff">🎮 Arena de Estrellas</h1>
+ <p>Juega con tus amigos en tiempo real: muévete con el joystick, recoge ⭐ estrellas (la dorada vale 30), esquiva las 💣 minas y lanza 🫧 burbujas para aturdir a los demás. Gana quien más puntos tenga al acabar el tiempo.</p></div>
+ <div class="card"><h2>Jugar con amigos</h2>
+ <div class="row"><button class="btn" onclick="gameCreate(true)">🔒 Crear sala privada</button>
+ <button class="btn" onclick="gameQuick()">🌍 Partida pública rápida</button></div>
+ <p class="muted">Al crear una sala privada te damos un código de 6 letras: pásaselo a tus amigos y que lo escriban aquí abajo.</p>
+ <div class="row"><input id="gameCode" placeholder="Código de sala, ej. K7P2QX" style="text-transform:uppercase">
+ <button class="btn2" onclick="gameJoin()">Unirme con código</button></div>
+ ${pub.rooms.length?`<h3>Salas públicas abiertas</h3>`+pub.rooms.map(r=>`<p>🌍 Sala <b>${esc(r.code)}</b> · ${r.players} jugadores · ${r.status=='playing'?'en partida':'esperando'} <button class="btn2" onclick="gameJoinCode('${esc(r.code)}')">Entrar</button></p>`).join(''):'<p class="muted">No hay salas públicas abiertas ahora. Crea una o entra en partida rápida.</p>'}
+ </div></div></div>`);
+}
+function gameEnter(g){game=g;myPos=null;renderPos={};photoCache={};gameScreen()}
+async function gameCreate(priv){try{const r=await api('gameCreate',{private:priv,duration:90});gameEnter(r.game)}catch(e){alert(e)}}
+async function gameQuick(){try{const r=await api('gameQuick');gameEnter(r.game)}catch(e){alert(e)}}
+async function gameJoin(){gameJoinCode(($('#gameCode').value||'').trim().toUpperCase())}
+async function gameJoinCode(code){if(!code){alert('Escribe el código de la sala');return}
+ try{const r=await api('gameJoin',{code});gameEnter(r.game)}catch(e){alert(e)}}
+function gameScreen(){
+ view='juego'; stopGameTimers(); if(!game)return gameView();
+ const g=game;
+ shell(`<div class="cols">${side()}<div>
+ <div class="card"><h2>🎮 Arena de Estrellas · Sala <span style="letter-spacing:2px">${esc(g.code)}</span> ${g.private?'🔒 privada':'🌍 pública'}</h2>
+ <p id="gameStatus"></p>
+ <div class="row"><button class="btn2" onclick="gameCopyCode()">📋 Copiar código para amigos</button>
+ <span id="gameStartBtn"></span>
+ <button class="btn2" onclick="gameLeave()">Salir de la sala</button></div>
+ <div id="gameBoard"></div></div>
+ <div class="card" style="padding:8px"><canvas id="gameCanvas" width="1000" height="600" style="width:100%;height:auto;display:block;border-radius:10px;touch-action:none;background:#0b2a4a"></canvas>
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px">
+  <div id="joyBase" style="width:128px;height:128px;border-radius:50%;background:#dbe7f3;border:2px solid #9db8ce;position:relative;touch-action:none;flex:0 0 auto">
+   <div id="joyKnob" style="width:54px;height:54px;border-radius:50%;background:linear-gradient(#5da9dd,#2373b5);position:absolute;left:37px;top:37px;box-shadow:0 2px 8px #0005"></div></div>
+  <div style="text-align:center"><div class="muted">Muévete con el joystick</div>
+  <button id="shootBtn" class="btn" style="border-radius:50%;width:92px;height:92px;font-size:15px">🫧<br>Burbuja</button></div>
+ </div>
+ <div style="margin-top:8px">${['👋 ¡Hola!','😂 ¡Ja, ja!','⭐ ¡Esa estrella es mía!','💪 ¡Vamos!','🎉 ¡Bien jugado!','😱 ¡Cuidado!'].map(t=>`<button class="btn2" style="margin:2px" onclick="gameEmote('${t}')">${t}</button>`).join('')}</div>
+ <div id="gameEmotes" class="muted" style="margin-top:6px"></div>
+ </div></div></div>`);
+ gameBindControls(); gameRenderInfo(); gameDrawLoop();
+ gameTimer=setInterval(gamePoll,400);
+ gameMoveTimer=setInterval(gameSendMove,160);
+}
+function gameCopyCode(){const t='Ven a jugar conmigo a Arena de Estrellas en Forti. Código de sala: '+game.code;
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Código copiado: '+game.code)).catch(()=>alert(t));else alert(t)}
+async function gameLeave(){stopGameTimers();try{await api('gameLeave',{code:game.code})}catch(e){}game=null;gameView()}
+async function gameStart(){try{const r=await api('gameStart',{code:game.code,knownPhotos:Object.keys(photoCache).map(Number)});gameApply(r.game)}catch(e){alert(e)}}
+async function gameEmote(t){try{const r=await api('gameEmote',{code:game.code,text:t,knownPhotos:Object.keys(photoCache).map(Number)});gameApply(r.game)}catch(e){alert(e)}}
+function gameApply(g){if(!g)return;game=g;
+ g.players.forEach(p=>{if(p.photo!==undefined)photoCache[p.uid]=p.photo;
+  if(!renderPos[p.uid])renderPos[p.uid]={x:p.x,y:p.y};
+  if(p.uid==me.id&&!myPos)myPos={x:p.x,y:p.y,dir:p.dir||0}});
+ gameRenderInfo()}
+async function gamePoll(){if(view!='juego'||!game)return;
+ try{const r=await api('gameState',{code:game.code,knownPhotos:Object.keys(photoCache).map(Number)});gameApply(r.game)}catch(e){}}
+async function gameSendMove(){if(view!='juego'||!game||game.status!='playing'||!myPos)return;
+ // mover en local con joystick, el servidor valida velocidad y puntos
+ const sp=250*0.16; let moved=false;
+ if(joy.on&&(joy.x||joy.y)){myPos.x=Math.max(30,Math.min(970,myPos.x+joy.x*sp));myPos.y=Math.max(30,Math.min(570,myPos.y+joy.y*sp));myPos.dir=Math.atan2(joy.y,joy.x);moved=true}
+ try{const r=await api('gameMove',{code:game.code,x:myPos.x,y:myPos.y,knownPhotos:Object.keys(photoCache).map(Number)});
+  const before=(game.players.find(p=>p.uid==me.id)||{}).score||0;
+  gameApply(r.game);
+  const mine=game.players.find(p=>p.uid==me.id);
+  if(mine){if(mine.score>before)burst(myPos.x,myPos.y,'#ffd93b');
+   if(!moved||mine.stunned){myPos.x=mine.x;myPos.y=mine.y}}
+ }catch(e){}}
+async function gameShoot(){if(!game||game.status!='playing')return;
+ bubbles.push({x:myPos.x,y:myPos.y,dir:myPos.dir,t:Date.now()});
+ try{const r=await api('gameShoot',{code:game.code,angle:myPos.dir,knownPhotos:Object.keys(photoCache).map(Number)});
+  if(r.hit)alert('🫧 ¡Burbuja acertada! +5 puntos');gameApply(r.game)}catch(e){}}
+function burst(x,y,color){for(let i=0;i<18;i++)particles.push({x,y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7,t:Date.now(),color})}
+function gameRenderInfo(){if(!game)return;const g=game;
+ const st=$('#gameStatus'),bd=$('#gameBoard'),sb=$('#gameStartBtn'),em=$('#gameEmotes');if(!st)return;
+ if(g.status=='lobby')st.innerHTML=`⏳ <b>Esperando jugadores</b> (${g.players.length}/8). Pasa el código <b>${esc(g.code)}</b> a tus amigos.${g.host==me.id?' Cuando estéis, pulsa Empezar.':' Esperando a que quien creó la sala empiece.'}`;
+ else if(g.status=='playing')st.innerHTML=`🏁 <b>¡A jugar!</b> Quedan <b>${g.secondsLeft} s</b>`;
+ else st.innerHTML=g.winner?`🏆 <b>¡Ganador: ${esc(g.winner.name)} con ${g.winner.score} puntos!</b> ${g.host==me.id?'Pulsa Jugar otra vez para revancha.':''}`:'Partida terminada';
+ if(sb)sb.innerHTML=g.host==me.id&&g.status!='playing'?`<button class="btn" onclick="gameStart()">${g.status=='finished'?'🔁 Jugar otra vez':'▶️ Empezar partida'}</button>`:'';
+ if(bd)bd.innerHTML='<h3>Marcador en vivo</h3>'+g.players.map((p,i)=>`<div class="row" style="padding:4px 0;border-bottom:1px solid #edf2f7">
+  <span style="flex:0 0 34px;font-size:18px">${i==0&&g.status!='lobby'?'🥇':i==1&&g.status!='lobby'?'🥈':i==2&&g.status!='lobby'?'🥉':'🎮'}</span>
+  ${avatar({name:p.name,photo:photoCache[p.uid]||''})}
+  <span><b>${esc(p.name)}</b>${p.uid==me.id?' (tú)':''}${g.host==p.uid?' 👑':''}<br><span class="muted">${countryLabel(p.country)}${p.stunned?' · 💫 aturdido':''}${p.online?'':' · desconectado'}</span></span>
+  <b style="flex:0 0 80px;text-align:right">${p.score} ⭐</b></div>`).join('');
+ if(em)em.innerHTML=(g.emotes||[]).slice(-5).map(e=>`<div>💬 <b>${esc(e.name)}</b>: ${esc(e.text)}</div>`).join('');
+}
+function gameBindControls(){
+ const base=$('#joyBase'),knob=$('#joyKnob');if(!base)return;
+ const setJoy=e=>{const r=base.getBoundingClientRect();let dx=(e.clientX-(r.left+r.width/2))/(r.width/2),dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}joy={x:dx,y:dy,on:true};
+  knob.style.left=(37+dx*34)+'px';knob.style.top=(37+dy*34)+'px'};
+ const endJoy=()=>{joy={x:0,y:0,on:false};knob.style.left='37px';knob.style.top='37px'};
+ base.addEventListener('pointerdown',e=>{base.setPointerCapture(e.pointerId);setJoy(e)});
+ base.addEventListener('pointermove',e=>{if(joy.on)setJoy(e)});
+ base.addEventListener('pointerup',endJoy);base.addEventListener('pointercancel',endJoy);
+ const sb=$('#shootBtn');if(sb)sb.addEventListener('click',gameShoot);
+}
+function drawStar(ctx,x,y,r,color){ctx.save();ctx.translate(x,y);ctx.beginPath();
+ for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rad=i%2?r*0.45:r;ctx.lineTo(Math.cos(a)*rad,Math.sin(a)*rad)}
+ ctx.closePath();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=16;ctx.fill();ctx.restore()}
+function gameDrawLoop(){const cv=$('#gameCanvas');if(!cv||view!='juego')return;const ctx=cv.getContext('2d');
+ const draw=()=>{
+  if(view!='juego'||!$('#gameCanvas'))return;
+  const gr=ctx.createLinearGradient(0,0,1000,600);gr.addColorStop(0,'#0b2a4a');gr.addColorStop(.6,'#14507e');gr.addColorStop(1,'#1b7a6e');
+  ctx.fillStyle=gr;ctx.fillRect(0,0,1000,600);
+  ctx.strokeStyle='rgba(255,255,255,.09)';ctx.lineWidth=1;
+  for(let x=0;x<=1000;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,600);ctx.stroke()}
+  for(let y=0;y<=600;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1000,y);ctx.stroke()}
+  ctx.strokeStyle='#ffd93b';ctx.lineWidth=5;ctx.strokeRect(8,8,984,584);
+  if(game){
+   (game.mines||[]).forEach(m=>{ctx.font='34px serif';ctx.textAlign='center';ctx.fillText('💣',m.x,m.y+12)});
+   (game.stars||[]).forEach((s,i)=>{const bob=Math.sin(Date.now()/300+i)*4;
+    drawStar(ctx,s.x,s.y+bob,s.golden?30:20,s.golden?'#ffb300':'#ffd93b')});
+   const now=Date.now();
+   bubbles=bubbles.filter(b=>now-b.t<450);
+   bubbles.forEach(b=>{const d=(now-b.t)/450*180;ctx.beginPath();ctx.arc(b.x+Math.cos(b.dir)*d,b.y+Math.sin(b.dir)*d,16,0,7);
+    ctx.fillStyle='rgba(160,225,255,.55)';ctx.fill();ctx.strokeStyle='#dff4ff';ctx.stroke()});
+   particles=particles.filter(p=>now-p.t<600);
+   particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;ctx.beginPath();ctx.arc(p.x,p.y,5,0,7);ctx.fillStyle=p.color;ctx.fill()});
+   game.players.forEach(p=>{
+    let rp=renderPos[p.uid]||{x:p.x,y:p.y};
+    const tx=p.uid==me.id&&myPos?myPos.x:p.x, ty=p.uid==me.id&&myPos?myPos.y:p.y;
+    rp.x+=(tx-rp.x)*0.35;rp.y+=(ty-rp.y)*0.35;renderPos[p.uid]=rp;
+    ctx.save();ctx.translate(rp.x,rp.y);
+    ctx.beginPath();ctx.ellipse(0,30,30,10,0,0,7);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fill();
+    ctx.beginPath();ctx.arc(0,0,31,0,7);ctx.fillStyle=GAME_COLORS[p.color%GAME_COLORS.length];
+    ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fill();ctx.lineWidth=p.uid==me.id?5:3;ctx.strokeStyle=p.uid==me.id?'#ffd93b':'#fff';ctx.stroke();ctx.shadowBlur=0;
+    const ph=photoCache[p.uid];
+    if(ph){const img=new Image();img.src=ph;ctx.save();ctx.beginPath();ctx.arc(0,0,27,0,7);ctx.clip();
+     try{ctx.drawImage(img,-27,-27,54,54)}catch(e){}ctx.restore()}
+    else{ctx.fillStyle='#fff';ctx.font='bold 30px Verdana';ctx.textAlign='center';ctx.fillText((p.name||'?')[0].toUpperCase(),0,11)}
+    if(p.stunned){ctx.font='26px serif';ctx.fillText('💫',0,-42)}
+    ctx.font='bold 17px Verdana';ctx.textAlign='center';
+    ctx.fillStyle='rgba(0,0,0,.55)';const label=p.name+' · '+p.score+'⭐';const w=ctx.measureText(label).width+16;
+    ctx.fillRect(-w/2,38,w,24);ctx.fillStyle='#fff';ctx.fillText(label,0,56);
+    ctx.restore()});
+   if(game.status=='lobby'){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,1000,600);
+    ctx.fillStyle='#fff';ctx.font='bold 44px Verdana';ctx.textAlign='center';
+    ctx.fillText('⏳ Esperando jugadores…',500,280);ctx.font='28px Verdana';
+    ctx.fillText('Código de sala: '+game.code,500,335)}
+   if(game.status=='finished'&&game.winner){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,1000,600);
+    ctx.fillStyle='#ffd93b';ctx.font='bold 52px Verdana';ctx.textAlign='center';
+    ctx.fillText('🏆 '+game.winner.name,500,280);ctx.fillStyle='#fff';ctx.font='30px Verdana';
+    ctx.fillText(game.winner.score+' puntos',500,335)}
+  }
+  gameRAF=requestAnimationFrame(draw)};
+ draw();
+}
+
 function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>Ajustes de mi perfil</h2>${avatar(me,'bigava')}<label class="btn2" style="display:block;text-align:center;margin:8px 0">Cambiar foto de perfil<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingProfilePhoto=v;alert('Foto lista, pulsa Guardar')})"></label>
  <label>Nombre</label><input id="sname" value="${esc(me.name)}"><label>Estado</label><input id="sstatus" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">
@@ -236,7 +432,7 @@ function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>Contraseña</h2><input id="oldp" type="password" placeholder="Contraseña actual"><input id="newp" type="password" placeholder="Contraseña nueva"><button class="btn2" onclick="changePass()">Cambiar contraseña</button></div>
  <div class="card"><h2>Conexión</h2><select id="modeSel"><option value="local" ${mode=='local'?'selected':''}>Local en este móvil</option><option value="online" ${mode=='online'?'selected':''}>Online con servidor (otros móviles)</option></select>
  <input id="serverIn" value="${esc(server)}"><button class="btn2" onclick="saveMode2()">Guardar conexión y salir</button>
- <p class="muted">Online: la APK se conecta a ese servidor Forti. Si todavía no está desplegado, usa local. Al cambiar de modo tendrás que entrar de nuevo.</p></div>
+ <p class="muted">Online viene ya activado por defecto con el servidor Forti. Local es solo una opción secundaria para cuentas guardadas en este móvil; esas cuentas no existen en el servidor. Al cambiar de modo tendrás que entrar de nuevo.</p></div>
  </div></div>`)}
 async function saveProfile(){try{const r=await api('updateProfile',{name:$('#sname').value,status:$('#sstatus').value,city:$('#scity').value,country:$('#scountry').value,bio:$('#sbio').value,photo:pendingProfilePhoto});me=r.me;pendingProfilePhoto='';profile(me.id)}catch(e){alert(e)}}
 async function changePass(){try{await api('changePass',{old:$('#oldp').value,new:$('#newp').value});alert('Contraseña cambiada')}catch(e){alert(e)}}
