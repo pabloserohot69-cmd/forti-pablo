@@ -1,46 +1,39 @@
-# Monstruito v20 — aviso de conexión que no bloquea + directos
+# Monstruito v21 — arranque que nunca bloquea el puerto
 
-APK: `monstruito-android-v18.apk`, Monstruito 18.0, versionCode 18, paquete
-`com.pablo.forti` (instalar encima), 182 KB, md5 `bda8ac74904c7998b2f84b8c17a04741`.
-Servidor: `server-v20/` (7 archivos con `monstruito.webp`), `/health` version 20, `connFix:true`.
+APK: `monstruito-android-v19.apk` (Monstruito 19.0, versionCode 19).
+Servidor: 7 archivos (`server.py`, `index.html`, `Dockerfile`, `render.yaml`,
+`requirements.txt`, `README.md`, `monstruito.webp`). `/health` version 21,
+`bootFix:true`, `dbReady`, `dbState` (`ready`/`waking`), `degraded`.
 
-## Por qué salía todo el rato «Conectando con el servidor»
-No era que el servidor estuviera caído: en producción `/health` respondía
-en 0,3–0,6 s y CORS desde `https://monstruito.app` era correcto. Era el
-aviso: modal a pantalla completa sin límite, mostrado por cada petición
-lenta (>2,5 s), con reintentos encadenados (65 s ×3 + despertar servidor
-9 intentos ×16 s = minutos) y peticiones simultáneas que lo reabrían.
-Además el chat con copia guardada se marcaba «sin conexión / 0 en línea»
-antes de intentar conectar.
+## Qué falló en v20
+`init()` (Neon) corría ANTES de abrir el puerto HTTP. Si Neon tardaba en
+despertar, Render no detectaba puerto y el despliegue moría (2 veces);
+v19 siguió en vivo. Además `reconnect_timeout` corto (20 s) hacía que el
+pool dejara de reintentar y quedara muerto aunque Neon volviera.
 
-## Arreglo
-- Aviso pequeño arriba, no modal: se quita solo a los 12 s, no reaparece
-  durante 45 s, botones «Seguir viendo» y «Reintentar».
-- Lecturas con copia (tablón, chat, mensajes, gente, directos…) ya no
-  muestran aviso; conexión en segundo plano.
-- Timeouts acotados: petición 20 s, despertar servidor 4 intentos y nunca
-  lanza ni bloquea. Chat con caché muestra «conectando…», no sin conexión.
-- Servidor: timeout de pool Neon tratado como conexión caída (503
-  reintentable), espera de conexión 8 s.
-- Directos: la pantalla se dibuja al instante y la lista llega después;
-  «Empezar directo» siempre activo y explica el paso; permiso nativo de
-  cámara/micrófono antes de la vista previa, con explicación accionable
-  si se deniega (Ajustes > Aplicaciones > Monstruito > Permisos);
-  cámara a 480×854 para arrancar antes; timeout de cámara 15 s con
-  mensaje claro; estado visible al crear el directo.
-
-## Pruebas
-- Simulación cliente: lectura lenta sin aviso, aviso con botones,
-  seguir viendo lo quita, no reaparece en polls, servidor caído falla
-  acotado (~3 s), recupera y chat conecta. PASS.
-- Directo simulado: permiso denegado/concedido/getUserMedia denegado. PASS.
-- Servidor local: health v20, registro 2 usuarios, chat, historial,
-  tablón, crear/listar/unirse/terminar directo. PASS. JS y Python OK.
-- Pendiente real: cámara y directo en el móvil de Pablo y entre 2 móviles.
+## Arreglo v21
+- El puerto HTTP abre primero; `/health` responde enseguida degradado
+  (`ok:true, dbReady:false, dbState:"waking"`) mientras Neon despierta.
+- Hilo supervisor: `init()`/migraciones en segundo plano con backoff
+  1→2→4→8→10 s, sin límite de intentos; al conectar marca `dbReady:true`
+  y arranca push/migración de media una sola vez.
+- Peticiones con DB despertando: esperan acotado 8 s y, si sigue, 503 en
+  español `dbWaking:true, retry:true` SIN haber ejecutado nada (el cliente
+  reintenta entero, también escrituras, sin duplicar).
+- Pool Neon: `min_size=0`, `open(wait=False)` (crear el pool no bloquea),
+  `max_size=5`, `connect_timeout=5`, `getconn` 5 s, `statement_timeout`
+  15 s, `max_idle=60`, `max_lifetime=300`, `reconnect_timeout=3600`.
+  La URL se usa tal cual (pooler si así está en Render Environment; nunca
+  en el repo). Sin fallback directo que duplique esperas ni salte el pooler.
+- Tras cada fallo de init se recrea el pool; si una petición detecta la DB
+  caída, el supervisor re-comprueba (vía rápida de esquema: 1 consulta si
+  `schema_version>=21`, en vez de ~100 DDL por arranque).
+- Se mantiene v20 (aviso no bloqueante, directos) y v19 (media por URL).
 
 ## Despliegue
-1. Subir a raíz del repo `forti-pablo` los 7 archivos de `server-v20/`.
-2. Render Manual Deploy conservando Environment. No tocar `gbal-relay`.
-3. Verificar `/health`: `version:20, connFix:true, persistent:true, db:"postgres"`.
-4. Pablo instala la APK encima: la app abre con lo guardado sin modal;
-   Directos > Probar mi cámara > aceptar permisos > Empezar directo.
+1. Subir los 7 archivos a la raíz del repo `forti-pablo`.
+2. Render Manual Deploy conservando Environment (`DATABASE_URL` Neon).
+3. Verificar `/health`: `version:21, bootFix:true, persistent:true,
+   db:"postgres"` y `dbReady:true` (puede tardar unos segundos en pasar
+   de `waking` a `ready`; el despliegue ya no depende de ello).
+4. Pablo instala la APK encima.

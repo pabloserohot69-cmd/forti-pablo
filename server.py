@@ -818,6 +818,25 @@ class _Cur:
 _ID_TABLES={"users","posts","albums","photos","comments","msgs","notifs","chat_msgs","chat_reports","stories","onda_groups","user_reports","polls","onda_events","support_tickets","push_outbox"}
 _PG_POOL=None
 _PG_POOL_LOCK=threading.Lock()
+# v21: el puerto HTTP abre SIEMPRE primero. Neon puede tardar en despertar:
+# init/migraciones van en un hilo supervisor con backoff y /health responde
+# degradado (ok:true, dbReady:false) en vez de que Render mate el despliegue
+# por no detectar puerto. Las peticiones esperan acotado y, si la DB sigue
+# despertando, devuelven 503 en español SIN haber ejecutado nada.
+_DB_READY=threading.Event()
+_DB_STATE={"ready":False,"attempts":0,"since":time.time(),"lastError":""}
+_DB_STATE_LOCK=threading.Lock()
+_WORKERS_STARTED=False
+def _db_state():
+ with _DB_STATE_LOCK: return dict(_DB_STATE)
+def _db_mark_ready():
+ with _DB_STATE_LOCK:
+  _DB_STATE.update(ready=True,lastError="")
+ _DB_READY.set()
+def _db_mark_down(err=""):
+ with _DB_STATE_LOCK:
+  _DB_STATE.update(ready=False,lastError=err)
+ _DB_READY.clear()
 class DbConnError(Exception):
  # Conexión a Neon caída/cerrada (SSL). Nunca se muestra tal cual al usuario:
  # do_POST lo traduce a español y marca reintentable si la acción es segura.
@@ -841,8 +860,16 @@ SAFE_RETRY_ACTIONS={"login","me","feed","profilePosts","chatHistory","chatRooms"
  "getNotifPrefs","myInvites","myReports","myTickets","moderationList",
  "chatBlocked","inviteInfo","pushStatus","gameList","zombieList","pokerList",
  "pokerBalance","liveList","typing"}
+def _reset_pool():
+ global _PG_POOL
+ with _PG_POOL_LOCK:
+  old,_PG_POOL=_PG_POOL,None
+ if old is not None:
+  try: old.close()
+  except Exception: pass
 def _pg_pool():
  global _PG_POOL
+ if _PG_POOL is not None and getattr(_PG_POOL,"closed",False): _reset_pool()
  if _PG_POOL is None:
   with _PG_POOL_LOCK:
    if _PG_POOL is None:
@@ -852,12 +879,21 @@ def _pg_pool():
     # check valida cada conexión al sacarla (SELECT 1, descarta muertas),
     # max_idle/max_lifetime cortos renuevan antes de que Neon las cierre,
     # keepalives TCP y timeouts acotados para no colgar la petición.
-    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=5,
-     kwargs={"row_factory":dict_row,"connect_timeout":10,
+    # v21: min_size=0 + open(wait=False): crear el pool NUNCA bloquea el
+    # arranque ni una petición esperando a que Neon despierte. Timeouts
+    # cortos (5 s) en getconn/connect: nada de esperas de 20-30 s por
+    # petición. OJO reconnect_timeout LARGO (3600): con 5-20 s el pool
+    # dejaba de reintentar y quedaba muerto para siempre si Neon tardaba
+    # más en despertar (causa de los despliegues v20 fallidos).
+    # Se usa la URL tal cual (pooler de Neon si así está en Render): el
+    # pool local es pequeño (5) para no saturar el pooler.
+    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=0,max_size=5,
+     kwargs={"row_factory":dict_row,"connect_timeout":5,
       "keepalives":1,"keepalives_idle":30,"keepalives_interval":10,
-      "keepalives_count":3,"options":"-c statement_timeout=20000"},
+      "keepalives_count":3,"options":"-c statement_timeout=15000"},
      check=ConnectionPool.check_connection,
-     max_idle=120,max_lifetime=600,timeout=10,reconnect_timeout=20,open=True)
+     max_idle=60,max_lifetime=300,timeout=5,reconnect_timeout=3600,open=False)
+    _PG_POOL.open(wait=False)
  return _PG_POOL
 class _Pg:
  # Adaptador mínimo: el resto del código usa SQL estilo SQLite con ? y lastrowid.
@@ -866,13 +902,17 @@ class _Pg:
   self._checkout()
  def _checkout(self):
   try:
-   self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=8)
+   self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=5)
    if getattr(self._c,"closed",0) or getattr(self._c,"broken",False):
-    self._discard(); self._c=self._pool.getconn(timeout=8)
+    self._discard(); self._c=self._pool.getconn(timeout=5)
   except Exception as e:
    if _is_conn_error(e): raise DbConnError(str(e))
-   # Sin pool (p. ej. falta psycopg_pool): conexión directa, como antes.
-   try: self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
+   # Solo si el pool no existe (falta psycopg_pool): conexión directa corta.
+   # Si el pool existe pero Neon no responde NO se reintenta por directo:
+   # eso duplicaba la espera y saltaba el pooler.
+   if type(e).__name__ not in ("ImportError","ModuleNotFoundError"):
+    raise DbConnError(str(e))
+   try: self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=5)
    except Exception as e2: raise DbConnError(str(e2))
  def _discard(self):
   # Devuelve la conexión muerta al pool marcada para cerrar: no se reutiliza.
@@ -958,8 +998,19 @@ def token_uid(c,tok):
    if len(_TOKEN_CACHE)>5000: _TOKEN_CACHE.clear()
    _TOKEN_CACHE[h]=(uid,now+300)
  return uid
+SCHEMA_VERSION=21
 def init():
  c=db()
+ # v21 vía rápida: si el esquema ya está aplicado, una sola consulta en vez
+ # de ~100 DDL contra Neon en cada arranque/reconexión.
+ try:
+  r=c.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()
+  if r and int(r[0])>=SCHEMA_VERSION:
+   c.close(); return
+ except Exception:
+  try: c.close()
+  except Exception: pass
+  c=db()
  idcol="BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY" if USE_PG else "INTEGER PRIMARY KEY"
  big="BIGINT" if USE_PG else "INTEGER"
  c.executescript(f"""
@@ -1054,7 +1105,34 @@ def init():
  """)
  # Los "me gusta" antiguos pasan a reacciones 'like' (sin duplicar).
  c.execute("INSERT OR IGNORE INTO reactions(kind,target,uid,reaction,ts) SELECT kind,target,uid,'like',? FROM likes",(int(time.time()*1000),))
+ c.execute("DELETE FROM meta WHERE k='schema_version'")
+ c.execute("INSERT INTO meta(k,v) VALUES('schema_version',?)",(str(SCHEMA_VERSION),))
  c.commit(); c.close()
+def _start_workers_once():
+ global _WORKERS_STARTED
+ with _DB_STATE_LOCK:
+  if _WORKERS_STARTED: return
+  _WORKERS_STARTED=True
+ threading.Thread(target=push_worker,daemon=True).start()
+ _schedule_media_migration(2)
+def _db_supervisor():
+ # Hilo único: intenta init con backoff hasta que Neon responda; si más
+ # tarde una petición detecta la DB caída y limpia _DB_READY, vuelve a
+ # intentarlo (vía rápida de esquema: 1 consulta). Nunca bloquea HTTP.
+ backoff=1
+ while True:
+  if _DB_READY.is_set():
+   time.sleep(2); backoff=1; continue
+  with _DB_STATE_LOCK: _DB_STATE["attempts"]+=1
+  try:
+   init(); _db_mark_ready(); _start_workers_once()
+   print("DB lista (intentos:",_db_state()["attempts"],")",flush=True)
+   backoff=1
+  except Exception as e:
+   # Solo la clase del error en logs: nunca la URL ni credenciales.
+   _db_mark_down(type(e).__name__); _reset_pool()
+   print("DB despertando, reintento en",backoff,"s:",type(e).__name__,flush=True)
+   time.sleep(backoff); backoff=min(backoff*2,10)
 def pw(salt,p): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(salt),200000).hex()
 def valid_photo(s):
  if not s: return True
@@ -1385,8 +1463,9 @@ class H(BaseHTTPRequestHandler):
    if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
-   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v19').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":20,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health":
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":21,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1500,6 +1579,13 @@ class H(BaseHTTPRequestHandler):
    n=int(self.headers.get("Content-Length",0))
    if n>3500000: return self.sendj({"error":"Archivo demasiado grande: vídeo o adjunto máximo unos 2,4 MB"},413)
    d=json.loads(self.rfile.read(n) or b"{}"); a=d.get("action","")
+   # v21: si Neon aún despierta, esperar acotado (8 s) a que el supervisor
+   # termine init; si no, 503 en español sin haber ejecutado nada, para que
+   # el cliente reintente entero sin riesgo de duplicar.
+   if USE_PG and not _DB_READY.is_set():
+    _DB_READY.wait(8)
+    if not _DB_READY.is_set():
+     return self.sendj({"error":"La base de datos se está despertando, reintentando…","retry":True,"dbWaking":True},503)
    c=_LazyDb(); me=None; pending_deletes=[]; pending_events=[]; known=set(int(x) for x in (d.get('knownPhotos') or []) if str(x).isdigit())
    tok=(self.headers.get("Authorization","").replace("Bearer ","") or d.get("token",""))
    if tok: me=token_uid(c,tok)
@@ -2519,7 +2605,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":20,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":21,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2760,7 +2846,7 @@ class H(BaseHTTPRequestHandler):
    if _is_conn_error(e):
     # v16: jamás el error técnico en inglés. Si la acción es segura, el
     # cliente reintenta solo (login incluido); si no, mensaje en español.
-    print("DB conexión caída en",a,":",e,flush=True)
+    print("DB conexión caída en",a,":",type(e).__name__,flush=True); _db_mark_down(type(e).__name__)
     self.sendj({"error":"Conexión interrumpida, reintentando…",
      "retry":a in SAFE_RETRY_ACTIONS},503)
    elif isinstance(e,ValueError):
@@ -2769,14 +2855,13 @@ class H(BaseHTTPRequestHandler):
     traceback.print_exc()
     self.sendj({"error":"Algo ha fallado en el servidor. Inténtalo otra vez."},500)
 if __name__=="__main__":
- for _i in range(6):
-  try: init(); break
-  except Exception as _e:
-   if _i==5: raise
-   print("init reintento",_i+1,_e,flush=True); time.sleep(2*(_i+1))
- threading.Thread(target=push_worker,daemon=True).start()
- _schedule_media_migration(2)  # v19: data URI antiguos -> blobs/URL en segundo plano
- port=int(os.environ.get("PORT","8765")); print("Monstruito en",port,flush=True)
+ # v21: PRIMERO abrir el puerto (Render detecta el servicio y /health
+ # responde degradado), DESPUÉS init de Neon en segundo plano con backoff.
+ # Antes init bloqueaba antes del bind y dos despliegues murieron sin puerto.
+ port=int(os.environ.get("PORT","8765"))
  class _Srv(ThreadingHTTPServer):
   daemon_threads=True; request_queue_size=128; allow_reuse_address=True
- srv=_Srv(("0.0.0.0",port),H); srv.serve_forever()
+ srv=_Srv(("0.0.0.0",port),H)
+ print("Monstruito en",port,"(DB en segundo plano)",flush=True)
+ threading.Thread(target=_db_supervisor,daemon=True).start()
+ srv.serve_forever()

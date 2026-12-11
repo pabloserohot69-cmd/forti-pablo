@@ -1096,7 +1096,7 @@ async function wakeServer(silent){
  if(Date.now()<serverAwakeUntil)return true;
  const base=server.replace(/\/$/,'');
  for(let i=0;i<4;i++){
-   try{const r=await fetchTimeout(base+'/health',{},8000);if(r.ok){serverAwakeUntil=Date.now()+5*60*1000;hideConnecting();return true}}catch(e){}
+   try{const r=await fetchTimeout(base+'/health',{},8000);const j=await r.json().catch(()=>({}));if(r.ok&&j.dbReady!==false){serverAwakeUntil=Date.now()+5*60*1000;hideConnecting();return true}if(r.ok&&j.dbReady===false)showConnecting('La base de datos se está despertando. Puedes seguir viendo lo guardado.')}catch(e){}
    await sleep(2000);
  }
  return false; // nunca lanza: quien llama decide, sin bloquear la pantalla
@@ -1128,8 +1128,10 @@ async function api(a,d={}){
      const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;
      if(r.ok){if(!silent)hideConnecting();return j}
      if((r.status==503&&j.retry)&&i<2){
-      if(!silent)showConnecting('Conexión interrumpida, reintentando…');
-      await sleep(800*(i+1));continue;
+      // v21 dbWaking: el servidor no ejecutó nada, reintentar entero es
+      // seguro incluso en escrituras. Espera algo mayor: Neon despertando.
+      if(!silent)showConnecting(j.dbWaking?'La base de datos se está despertando, reintentando…':'Conexión interrumpida, reintentando…');
+      await sleep((j.dbWaking?2000:800)*(i+1));continue;
      }
      if(!silent)hideConnecting();
      throw j.error||'Error del servidor';
