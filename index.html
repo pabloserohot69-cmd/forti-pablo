@@ -1,5 +1,5 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Monstruito — tu gente, tus momentos</title><meta name="theme-color" content="#070812"><link rel="preconnect" href="https://forti-pablo.onrender.com"><link rel="dns-prefetch" href="https://forti-pablo.onrender.com"><link rel="icon" href="monstruito.webp"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self' https://forti-pablo.onrender.com https://monstruito.app data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:* http://localhost:*; media-src 'self' data: blob: https: http://127.0.0.1:* http://localhost:*; connect-src 'self' https://forti-pablo.onrender.com https: wss: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<title>Monstruito — tu gente, tus momentos</title><meta name="theme-color" content="#070812"><link rel="preconnect" href="https://forti-pablo.onrender.com"><link rel="dns-prefetch" href="https://forti-pablo.onrender.com"><link rel="icon" href="monstruito.webp"><link rel="manifest" href="https://forti-pablo.onrender.com/manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><style>
 *{box-sizing:border-box}body{margin:0;font-family:Verdana,Geneva,sans-serif;background:#dbe7f3;color:#222;font-size:14px}
 a{color:#0b4f8a;text-decoration:none;cursor:pointer}a:hover{text-decoration:underline}
 .top{background:linear-gradient(#2f7fc4,#125a96);color:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #0004}
@@ -692,6 +692,156 @@ body.dark input,body.dark textarea,body.dark select{background:var(--card2)!impo
 @media(max-width:360px){.tagline{display:block;font-size:10px}.logo{font-size:20px}.logo .mascot{width:38px;height:38px}.topicons button,.topicons .avatar{width:40px;height:40px}}
 .suggesthead .dots{background:transparent;border:0;color:var(--mut);font-size:20px;cursor:pointer;width:44px;height:44px}
 body.dark .suggestcard{background:var(--card2)}
+
+/* ===== Monstruito v26: editar perfil, portada y galería ===== */
+.profilecover{position:relative;height:170px;border-radius:20px;overflow:hidden;background:linear-gradient(145deg,#3b1470,#123f3a);margin:-4px -4px 0}
+.profilecover img{width:100%;height:100%;object-fit:cover;display:block}
+.profilehead{display:flex;gap:14px;align-items:flex-end;margin-top:-44px;padding:0 6px;position:relative}
+.profileava{width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid var(--card);background:var(--card2);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:900;color:var(--vio2)}
+.profilehead h1{margin:52px 0 2px;font-size:26px;line-height:1.15;overflow-wrap:anywhere}
+.profileacts{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.profileacts .btn,.profileacts .btn2{flex:1 1 140px;min-height:52px;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.editprev{position:relative;margin-bottom:6px}
+.editprev .profilecover{height:150px}
+.editprev .profileava{width:96px;height:96px}
+.editrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.editrow .btn2{flex:1 1 130px;min-height:52px;display:inline-flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:10px}
+.editrow .danger{color:#fda4af}
+body:not(.dark) .editrow .danger{color:#be123c}
+.cropback{position:fixed;inset:0;z-index:120;background:rgba(4,5,12,.92);display:flex;align-items:center;justify-content:center;padding:14px}
+.cropbox{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:24px;padding:18px;width:min(430px,100%);max-height:94dvh;overflow:auto}
+.cropstage{position:relative;width:100%;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab}
+.cropstage.square{aspect-ratio:1}
+.cropstage.wide{aspect-ratio:16/9}
+.cropstage img{position:absolute;left:50%;top:50%;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.cropstage.square::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.75);pointer-events:none}
+.cropbox input[type=range]{width:100%;padding:0;accent-color:var(--vio)}
+.photogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.photocell{position:relative}
+.photocell img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block;cursor:pointer;background:var(--card2)}
+.photocell .phacts{display:flex;gap:4px;margin-top:5px}
+.photocell .phacts button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:12px;font-weight:750;cursor:pointer;padding:4px 2px}
+.addtile{aspect-ratio:1;border-radius:14px;border:2px dashed var(--line);background:var(--card2);color:var(--ink);display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;cursor:pointer;font-weight:800;text-align:center;padding:8px}
+.addtile .plus{font-size:34px;color:var(--vio2);line-height:1}
+.savingnote{color:var(--mut);font-weight:700;min-height:24px}
+
+/* ===== Monstruito v26: chat móvil sin recortes ===== */
+body.inconv .wrap{padding-top:6px}
+.convwrap{height:calc(100dvh - var(--navh) - env(safe-area-inset-bottom) - var(--kb,0px) - 14px);min-height:0;gap:6px}
+.convwrap>*{flex:0 0 auto}
+.convhead{position:static;top:auto;margin:0;padding:10px 12px;border-radius:18px;min-height:56px}
+.convhead h2{font-size:19px}
+.offlinebar{margin:0;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.35}
+.roomgrid{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:7px;padding:2px 1px 6px;scrollbar-width:none}
+.roomgrid::-webkit-scrollbar{display:none}
+.roomgrid button{flex:0 0 auto;min-height:44px;padding:9px 14px;font-size:14.5px;border-radius:999px;white-space:nowrap}
+#chatPeople{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px!important}
+.chatbox{flex:1 1 auto;min-height:0;height:auto;padding:8px 2px}
+.chatempty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px 18px;color:var(--mut)}
+.chatempty img{width:84px;height:84px;object-fit:contain;opacity:.92}
+.chatempty b{color:var(--ink);font-size:17px}
+.stickerbar{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 1px;scrollbar-width:none}
+.stickerbar::-webkit-scrollbar{display:none}
+.stickerbar button{flex:0 0 46px;width:46px;height:46px;font-size:22px;border-radius:14px;padding:0;background:var(--card);border:1px solid var(--line);cursor:pointer}
+.composer{display:flex;gap:7px;align-items:center;padding:4px 1px calc(2px + env(safe-area-inset-bottom));background:transparent}
+.composer input{flex:1 1 auto;min-width:0;margin:0;padding:13px 15px;font-size:15.5px;border-radius:999px}
+.composer .attachbtn,.composer .sendbtn{flex:0 0 47px;width:47px;height:47px;font-size:20px;border-radius:50%}
+.typingline{min-height:0}
+@media(max-width:380px){.composer .attachbtn,.composer .sendbtn{flex-basis:44px;width:44px;height:44px}.composer input{font-size:15px;padding:12px 13px}.roomgrid button{font-size:14px;padding:8px 12px}}
+
+/* ===== Monstruito v26: póker compacto + Cartas ===== */
+.pktable{min-height:392px;border-width:8px;border-radius:38px;margin:10px 0}
+.pkcenter{top:44%;width:96%}
+.pkpot{font-size:20px}.pkstage{font-size:12.5px;margin:1px 0 6px}
+.pkboard{gap:5px;min-height:66px}
+.pkboard .pkcard{width:46px;height:66px}.pkboard .pkcard .r{font-size:18px}.pkboard .pkcard .s{font-size:20px}
+.pkseat{width:96px}
+.pkseat .who{padding:5px 3px;border-radius:16px}
+.pkseat .avatar{width:38px;height:38px}
+.pkseat .nm{font-size:12.5px}
+.pkhole{margin-top:3px}.pkhole .pkcard{width:30px;height:43px}.pkhole .pkcard .r{font-size:13px}.pkhole .pkcard .s{font-size:14px}
+.pkmy .pkcard.big{width:66px;height:94px}.pkmy .pkcard.big .r{font-size:26px}.pkmy .pkcard.big .s{font-size:29px}
+.pkactions{position:sticky;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 6px);z-index:6;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px;margin:8px 0}
+.pkactions button{min-height:52px;font-size:15.5px;padding:11px 14px;flex:1 1 120px}
+.pkvoicebar{margin-top:8px}.pkvoicebtn{min-height:50px}
+@media(max-width:420px){.pktable{min-height:372px}.pkseat{width:88px}.pkboard .pkcard{width:42px;height:60px}}
+/* Monstruito Cartas */
+.cccardwrap{padding:14px}
+.ccothers{display:flex;gap:8px;overflow-x:auto;padding:4px 1px 8px;scrollbar-width:none}
+.ccothers::-webkit-scrollbar{display:none}
+.ccplayer{flex:0 0 auto;min-width:104px;max-width:150px;background:var(--card2);border:2px solid var(--line);border-radius:18px;padding:8px;text-align:center}
+.ccplayer.turn{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+.ccplayer .avatar{width:44px;height:44px;border-radius:50%;margin:auto}
+.ccplayer b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccplayer span{font-size:12.5px;color:var(--mut)}
+.cctable{display:flex;gap:18px;justify-content:center;align-items:flex-start;background:radial-gradient(ellipse at center,#14532d,#0b3524);border:6px solid #4c1d95;border-radius:30px;padding:16px 10px 12px;color:#fff}
+.ccpile{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:13px;max-width:150px}
+.cccard{position:relative;width:62px;height:90px;border:3px solid #fff;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 6px 14px rgba(0,0,0,.35);flex:0 0 auto;padding:0;font-family:inherit}
+.cccard.big{width:76px;height:110px}
+.cccard .ccoval{position:absolute;inset:14% 10%;background:#fff;color:#171923;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;transform:rotate(-18deg)}
+.cccard.big .ccoval{font-size:32px}
+.cccard .cccorner{position:absolute;top:3px;left:6px;font-size:14px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.cccard .cccorner.br{top:auto;left:auto;bottom:3px;right:6px;transform:rotate(180deg)}
+.cccard.back{background:linear-gradient(145deg,#241243,#4c1d95)}
+.cccard.empty{background:rgba(255,255,255,.14);border-style:dashed;box-shadow:none}
+.cccard.playable{outline:3px solid #fbbf24;transform:translateY(-8px)}
+.cccard.dim{opacity:.55}
+.ccstatus{text-align:center;font-size:16px;margin:10px 0 4px}
+.ccmyhead{display:flex;align-items:center;gap:8px;margin:12px 0 4px}
+.ccmyhead b{flex:1}
+.ccuno{min-height:48px;padding:10px 18px}
+.cchand{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:14px 2px 10px;scrollbar-width:none}
+.cchand::-webkit-scrollbar{display:none}
+.cccolors{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.cccolors button{min-height:64px;border:3px solid #fff;border-radius:18px;color:#fff;font-size:18px;font-weight:900;text-transform:capitalize;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.55)}
+
+/* ===== Monstruito v26 estilo oscuro nuevo (identidad propia) ===== */
+.composeractions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.composerchips{display:flex;gap:8px;overflow-x:auto;padding:8px 1px 2px;scrollbar-width:none}
+.composerchips::-webkit-scrollbar{display:none}
+.composerchips .chip,.composerchips label.chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 15px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--ink);font-weight:800;font-size:14.5px;cursor:pointer}
+.composerchips .chip:active{transform:scale(.97)}
+.composerrow textarea{min-height:66px;font-size:15.5px;line-height:1.35}
+.sendplane{flex:0 0 auto;width:56px;height:52px;border:0;border-radius:18px;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-size:23px;cursor:pointer;box-shadow:0 8px 18px rgba(124,58,237,.35)}
+.homesec{padding:14px}
+.homesec h3{margin:0 0 10px;font-size:17px}
+.onlinerow{display:flex;gap:12px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none}
+.onlinerow::-webkit-scrollbar{display:none}
+.onlineperson{flex:0 0 auto;width:76px;text-align:center;background:none;border:0;color:var(--ink);cursor:pointer;padding:0}
+.onlineperson .avaWrap{position:relative;display:inline-block}
+.onlineperson .avatar{width:60px;height:60px;border-radius:50%;border:3px solid #22c55e}
+.onlineperson .dot{position:absolute;right:2px;bottom:4px;width:15px;height:15px;border-radius:50%;background:#22c55e;border:3px solid var(--card)}
+.onlineperson b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.grouprow{display:flex;align-items:center;gap:11px;padding:8px 0;border-bottom:1px solid var(--line)}
+.grouprow:last-child{border-bottom:0}
+.grouprow .gic{flex:0 0 auto;width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#4c1d95,#2070d0);display:flex;align-items:center;justify-content:center;font-size:23px;color:#fff;overflow:hidden}
+.grouprow .gic img{width:100%;height:100%;object-fit:cover}
+.grouprow b{display:block}.grouprow span{color:var(--mut);font-size:13px}
+.gamesec{background:linear-gradient(120deg,#1e1040,#4c1d95 60%,#0f766e);color:#fff;border:0}
+.gamesec h3{color:#fff}
+.gamerow{display:flex;gap:10px}
+.gamerow .gamecard{flex:1;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:18px;padding:12px;text-align:center}
+.gamerow .gamecard .gic2{font-size:38px}
+.gamerow .gamecard b{display:block;margin:4px 0 8px}
+.gamerow .gamecard button{width:100%}
+@media(min-width:900px){.wrap{max-width:1180px}.cols{grid-template-columns:260px 1fr}}
+.pkcardwrap{padding:12px}.pktable{min-height:330px;margin:8px 0}
+.pkseat{width:80px}
+.pkseat .avatar{width:30px;height:30px}
+.pkseat .nm{font-size:11px}
+.pkhole .pkcard{width:24px;height:34px}
+.pkboard .pkcard{width:40px;height:56px}
+.pkcenter{top:41%}
+.pkmy{position:sticky;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 74px);z-index:6}
+.cctable{padding:10px 8px 8px}
+.cccard.big{width:64px;height:92px}
+.ccplayer{min-width:92px;padding:6px}
+.ccplayer .avatar{width:34px;height:34px}
+.cchand{position:sticky;bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 4px);z-index:6;background:var(--card);border-radius:16px}
+.composeractions label{flex:1 1 130px}
+.composeractions select{flex:1 1 130px!important}
+.composeractions .btn{flex:1 1 100%!important}
+@media(max-width:420px){.profilecover{height:140px}.profileava{width:88px;height:88px}.profilehead h1{font-size:23px;margin-top:46px}.photogrid{grid-template-columns:repeat(3,1fr)}}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -713,7 +863,7 @@ if(!localStorage.getItem('forti_v4')){
   }
   localStorage.setItem('forti_v4','1');
 }
-let token=localStorage.getItem('forti_token')||'', me=null, view='inicio', curUser=null, curAlbum=null, curPhoto=null, pendingPostPhoto='', pendingProfilePhoto='', pendingPostVideo='', pendingPostThumb='', pendingGroupPhoto='';
+let token=localStorage.getItem('forti_token')||'', me=null, view='inicio', curUser=null, curAlbum=null, curPhoto=null, pendingPostPhoto='', pendingProfilePhoto='', pendingCoverPhoto='', removeProfilePhoto=false, removeCoverPhoto=false, pendingPostVideo='', pendingPostThumb='', pendingGroupPhoto='';
 let chatRoom=localStorage.getItem('forti_chat_room')||'internacional', chatTimer=null, chatLastId=0, chatData=null;
 let chatGen=0, dmGen=0, dmLastId=0, dmPeerRead=0, dmPeer=null, unreadCache={notifs:0,msgs:0}, badgeTimer=null;
 const avatarCache={};
@@ -751,8 +901,11 @@ function cacheSave(key,msgs){if(!msgs||!msgs.length)return;const by={};cacheLoad
  const arr=Object.values(by).sort((a,b)=>a.id-b.id);
  for(const lim of [200,100,50]){try{localStorage.setItem(key,JSON.stringify(arr.slice(-lim)));return}catch(e){}}}
 function cacheRemove(key,pred){try{localStorage.setItem(key,JSON.stringify(cacheLoad(key).filter(m=>!pred(m))))}catch(e){}}
-function cacheConvs(people){try{localStorage.setItem('onda_convs',JSON.stringify((people||[]).map(u=>({id:u.id,name:u.name,country:u.country,photo:smallData(u.photo,70000),last:u.last||'',ts:u.ts||0,unread:u.unread||0,online:u.online,lastSeen:u.lastSeen||u.last_seen||0}))))}catch(e){}}
-function loadConvsCache(){try{const v=JSON.parse(localStorage.getItem('onda_convs')||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function convsKey(){return 'onda_convs_'+(me?me.id:'anon')}
+function convKey(uid){return 'onda_conv_'+(me?me.id:'anon')+'_'+uid}
+function chatKey(room){return 'onda_chat_'+(me?me.id:'anon')+'_'+room}
+function cacheConvs(people){try{localStorage.setItem(convsKey(),JSON.stringify((people||[]).map(u=>({id:u.id,name:u.name,country:u.country,photo:smallData(u.photo,70000),last:u.last||'',ts:u.ts||0,unread:u.unread||0,online:u.online,lastSeen:u.lastSeen||u.last_seen||0}))))}catch(e){}}
+function loadConvsCache(){try{const v=JSON.parse(localStorage.getItem(convsKey())||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
 function stripPost(p){return{id:p.id,uid:p.uid,wall:p.wall,uname:p.uname,uphoto:smallData(p.uphoto,70000),text:p.text||'',ts:p.ts,photo:smallData(p.photo),video:'',thumb:smallData(p.thumb),
  _cachedMedia:!!((p.photo&&!smallData(p.photo))||p.video),likes:p.likes||0,comments:p.comments||0,reactions:p.reactions,myReaction:p.myReaction||'',shares:p.shares||0,saved:!!p.saved,group_name:p.group_name||p.gname||''}}
 function cacheFeed(posts){try{localStorage.setItem('onda_feed',JSON.stringify((posts||[]).slice(0,50).map(stripPost)))}catch(e){}}
@@ -760,7 +913,11 @@ function loadFeedCache(){try{const v=JSON.parse(localStorage.getItem('onda_feed'
 function clearLocalCopies(){if(!confirm('¿Borrar las copias guardadas en este teléfono? Se borran los mensajes cacheados, la lista de conversaciones, los borradores y las fotos pequeñas guardadas. Tus mensajes siguen en el servidor.'))return;
  Object.keys(localStorage).filter(k=>k.startsWith('onda_conv_')||k.startsWith('onda_chat_')||k.startsWith('onda_draft_')||['onda_convs','onda_feed','onda_avatars'].includes(k)).forEach(k=>localStorage.removeItem(k));
  alert('Copias locales borradas ✔');settings()}
-const OFFLINE_TXT='Sin conexión: viendo copia guardada en este teléfono';
+const OFFLINE_TXT='Sin conexión: viendo copia guardada en este teléfono. Tus mensajes siguen guardados en la nube.';
+function cloudBarHtml(state){if(mode=='local')return`<div class="offlinebar">📱 Modo local: estos mensajes solo están en este teléfono.</div>`;
+ const txt=state=='loading'?'☁️ Cargando desde la nube…':state=='offline'?'📴 Sin conexión ahora: copia de este teléfono. En la nube sigue todo guardado.':'☁️ Guardado en la nube: entra con tu cuenta en otro móvil y verás tus mensajes.';
+ return`<div class="offlinebar" id="cloudBar">${txt}</div>`}
+function setCloudBar(state){const e=$('#cloudBar');if(e)e.outerHTML=cloudBarHtml(state)}
 function offlineBarHtml(show){return show?`<div class="offlinebar" id="offlineBar">📴 ${OFFLINE_TXT}</div>`:''}
 function showOfflineBar(){if($('#offlineBar'))return;const w=$('.convwrap')||$('.wrap');if(w)w.insertAdjacentHTML('afterbegin',offlineBarHtml(true))}
 function hideOfflineBar(){const e=$('#offlineBar');if(e)e.remove()}
@@ -824,8 +981,8 @@ async function doMsgReact(ctx,id,reaction){toggleMsgReact(ctx,id);const m=msgReg
    else{if(m.myReaction)o[m.myReaction]=Math.max(0,(o[m.myReaction]||1)-1);o[reaction]=(o[reaction]||0)+1;m.myReaction=reaction}
    m.reactions=o}
   const el=$('#reactpills-'+ctx+'-'+id);if(el)el.innerHTML=reactPillsHtml(m);
-  if(ctx=='dm'&&dmPeer)cacheSave('onda_conv_'+dmPeer.uid,[m]);
-  if(ctx=='chat')cacheSave('onda_chat_'+chatRoom,[m]);
+  if(ctx=='dm'&&dmPeer)cacheSave(convKey(dmPeer.uid),[m]);
+  if(ctx=='chat')cacheSave(chatKey(chatRoom),[m]);
  }catch(e){alert(e)}}
 // paginación: cargar anteriores sin duplicar
 async function loadOlderDm(btn){const box=$('#dmBox');if(!box||!dmPeer)return;
@@ -835,7 +992,7 @@ async function loadOlderDm(btn){const box=$('#dmBox');if(!box||!dmPeer)return;
   const msgs=(r.messages||[]).filter(m=>m.id<before&&!box.querySelector(`[data-mid="${m.id}"]`));
   if(!msgs.length){btn.textContent='No hay mensajes anteriores';return}
   const h=box.scrollHeight;btn.insertAdjacentHTML('afterend',msgs.map(dmHtml).join(''));box.scrollTop+=box.scrollHeight-h;
-  cacheSave('onda_conv_'+dmPeer.uid,msgs);btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';
+  cacheSave(convKey(dmPeer.uid),msgs);btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';
  }catch(e){btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';alert(e)}}
 async function loadOlderChat(btn){const box=$('#chatBox');if(!box)return;
  const ids=[...box.querySelectorAll('[data-cid]')].map(e=>+e.dataset.cid).filter(Boolean);if(!ids.length)return;
@@ -844,7 +1001,7 @@ async function loadOlderChat(btn){const box=$('#chatBox');if(!box)return;
   const msgs=(r.messages||[]).filter(m=>m.id<before&&!box.querySelector(`[data-cid="${m.id}"]`));
   if(!msgs.length){btn.textContent='No hay mensajes anteriores';return}
   const h=box.scrollHeight;btn.insertAdjacentHTML('afterend',msgs.map(chatMsgHtml).join(''));box.scrollTop+=box.scrollHeight-h;
-  cacheSave('onda_chat_'+chatRoom,msgs);btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';
+  cacheSave(chatKey(chatRoom),msgs);btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';
  }catch(e){btn.disabled=false;btn.textContent='⬆️ Cargar anteriores';alert(e)}}
 let feedOldestId=0;
 async function loadOlderFeed(btn){if(!feedOldestId)return;btn.disabled=true;btn.textContent='Cargando…';
@@ -866,7 +1023,7 @@ async function askNotifPermission(){if(!('Notification' in window)){alert('Este 
   settings()}catch(e){alert(e)}}
 // privacidad: bloquear / reportar
 async function blockUser(uid,name,after){if(!confirm('¿Bloquear a '+(name||'esta persona')+'? No verás sus mensajes en el chat. Puedes desbloquearla luego en el chat o en Ajustes > Privacidad.'))return;
- try{await api('chatBlock',{uid});cacheRemove('onda_chat_'+chatRoom,m=>m.uid==uid);alert('Persona bloqueada. Ya no verás sus mensajes en el chat.');
+ try{await api('chatBlock',{uid});cacheRemove(chatKey(chatRoom),m=>m.uid==uid);alert('Persona bloqueada. Ya no verás sus mensajes en el chat.');
   if(after=='chat')chatView(chatRoom);else if(after=='profile')profile(uid)}catch(e){alert(e)}}
 async function reportUser(uid,name,msgId){const reason=prompt('Reportar a '+(name||'esta persona')+'. Cuéntanos brevemente qué ha pasado (lo revisará la administración de Monstruito):','');
  if(reason===null)return;
@@ -883,7 +1040,8 @@ async function unblockFromSettings(uid){try{await api('chatUnblock',{uid});showB
 // ---- Monstruito v11: invitar, privacidad, avisos, datos, encuestas, quedadas, ayuda, zombis ----
 const ONDA_LANGS={es:{invite:'Invitar amigos',polls:'Encuestas',events:'Quedadas',help:'Ayuda',zombie:'Oleada Zombi',settings:'Ajustes'},
  'es-MX':{invite:'Invitar amigos',polls:'Encuestas',events:'Quedadas',help:'Ayuda',zombie:'Oleada Zombi',settings:'Ajustes'},
- en:{invite:'Invite friends',polls:'Polls',events:'Meetups',help:'Help',zombie:'Zombie Wave',settings:'Settings'}};
+ en:{invite:'Invite friends',polls:'Polls',events:'Meetups',help:'Help',zombie:'Zombie Wave',settings:'Settings'},
+ ca:{invite:'Convida amics',polls:'Enquestes',events:'Trobades',help:'Ajuda',zombie:'Onada Zombi',settings:'Configuració'}};
 function ondaLang(){return localStorage.getItem('onda_lang')||'es'}
 function T(k){return (ONDA_LANGS[ondaLang()]||ONDA_LANGS.es)[k]||k}
 function inviteCodeFromUrl(){try{const m=location.pathname.match(/\/invite\/([A-Za-z0-9-]+)/);if(m)return m[1].toUpperCase();
@@ -915,10 +1073,12 @@ async function savePrivacy(){try{await api('setPrivacy',{profile:$('#pvProfile')
 async function loadNotifPrefs(){const el=$('#notifPrefsBox');if(!el)return;try{const r=await api('getNotifPrefs');
  const labels={messages:'Mensajes privados',comments:'Comentarios',reactions:'Reacciones',friends:'Amigos e invitaciones',groups:'Grupos',calls:'Llamadas',live:'Directos',games:'Juegos'};
  el.innerHTML=Object.keys(labels).map(k=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" id="np-${k}" ${r.prefs[k]?'checked':''} style="width:22px;height:22px"> ${labels[k]}</label>`).join('')+
- `<button class="btn" onclick="saveNotifPrefs()">Guardar avisos</button>
+ `<label style="display:flex;gap:8px;align-items:center;padding:8px 0">🔕 Silencio de <input type="number" id="np-quietFrom" min="0" max="23" value="${r.prefs.quietFrom??''}" style="width:70px"> a <input type="number" id="np-quietTo" min="0" max="23" value="${r.prefs.quietTo??''}" style="width:70px"> (hora, vacío = sin silencio)</label>
+ <button class="btn" onclick="saveNotifPrefs()">Guardar avisos</button>
  <p class="muted">Con la APK de Monstruito y el permiso de notificaciones, los avisos saltan en el móvil aunque cierres la app, mediante el servicio en segundo plano de Monstruito. Si Android o tu marca de móvil lo mata para ahorrar batería, puede retrasarse. Push FCM de Firebase queda listo en el servidor cuando se configure tu Firebase; hasta probarlo en tu teléfono no se promete.</p>
  <button class="btn2" onclick="askNotifPermission()">Activar permiso de notificaciones</button>`}catch(e){el.innerHTML=err(e)}}
 async function saveNotifPrefs(){const prefs={};['messages','comments','reactions','friends','groups','calls','live','games'].forEach(k=>prefs[k]=!!($('#np-'+k)&&$('#np-'+k).checked));
+ const qf=$('#np-quietFrom'),qt=$('#np-quietTo');prefs.quietFrom=qf&&qf.value!==''?+qf.value:null;prefs.quietTo=qt&&qt.value!==''?+qt.value:null;
  try{await api('setNotifPrefs',{prefs});alert('Avisos guardados ✔')}catch(e){alert(e)}}
 async function exportMyData(){try{const r=await api('exportData');const blob=new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'});
  if(window.MonstruitoNative&&MonstruitoNative.saveTextFile){MonstruitoNative.saveTextFile('mis-datos-monstruito.json',JSON.stringify(r.data,null,2))}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mis-datos-monstruito.json';a.click()}
@@ -947,9 +1107,9 @@ function v11SettingsHtml(){return`
  <button class="btn2" onclick="showBlocked()">Ver personas bloqueadas</button><div id="blockedList"></div>
  <p class="muted">Reportar a alguien envía el aviso a la administración de Monstruito para revisarlo.</p></div>
  <div class="card"><h2>🔔 Avisos en el móvil</h2><div id="notifPrefsBox"><p class="muted">Cargando…</p></div></div>
- <div class="card"><h2>🖼️ Marco de mi avatar</h2><div>${[['','Sin marco'],['turquesa','🩵 Turquesa'],['coral','🧡 Coral'],['dorado','💛 Dorado'],['violeta','💜 Violeta'],['zombi','🧟 Zombi']].map(f=>`<button class="btn2" onclick="setFrame('${f[0]}')">${f[1]}</button>`).join(' ')}</div></div>
+ <div class="card"><h2>🖼️ Marco de mi avatar</h2><div>${[['','Sin marco'],['turquesa','🩵 Turquesa'],['coral','🧡 Coral'],['dorado','💛 Dorado'],['violeta','💜 Violeta']].map(f=>`<button class="btn2" onclick="setFrame('${f[0]}')">${f[1]}</button>`).join(' ')}</div></div>
  <div class="card"><h2>🌍 Idioma / Language</h2>
- <select onchange="setLang(this.value)"><option value="es" ${ondaLang()=='es'?'selected':''}>Español (España)</option><option value="es-MX" ${ondaLang()=='es-MX'?'selected':''}>Español (México)</option><option value="en" ${ondaLang()=='en'?'selected':''}>English (basic)</option></select>
+ <select onchange="setLang(this.value)"><option value="es" ${ondaLang()=='es'?'selected':''}>Español (España)</option><option value="es-MX" ${ondaLang()=='es-MX'?'selected':''}>Español (México)</option><option value="en" ${ondaLang()=='en'?'selected':''}>English (basic)</option><option value="ca" ${ondaLang()=='ca'?'selected':''}>Català (bàsic)</option></select>
  <p class="muted">Traducción básica de menús y ajustes nuevos; el resto sigue en español por ahora.</p></div>
  <div class="card"><h2>💾 Mis datos y copias</h2><div id="backupBox"><p class="muted">Cargando…</p></div>
  <button class="btn2" onclick="exportMyData()">⬇️ Descargar mis datos</button>
@@ -1078,11 +1238,10 @@ async function zombieLeave(){stopZombieTimers();try{await api('zombieLeave',{cod
 
 async function rankingsView(){view='clasificaciones';try{const r=await api('leaderboards');
  const list=(title,rows,fmt)=>`<div class="card"><h2>${title}</h2>${rows.length?rows.map((x,i)=>`<div class="convrow"><b>${i+1}.</b>${avatar(x)}<div class="grow"><b>${esc(x.name)}</b><div class="muted">${fmt(x)}</div></div></div>`).join(''):'<p class="muted">Todavía no hay récords. Juega y sé el primero.</p>'}</div>`;
- shell(`<div class="cols">${side()}<div>${list('🧟 Oleada Zombi',r.zombie||[],x=>`Oleada ${x.bestWave} · ${x.bestScore} puntos`)}
- ${list('🃏 Póker (fichas virtuales)',r.poker||[],x=>`${x.chips} fichas`)}
+ shell(`<div class="cols">${side()}<div>${list('🃏 Póker (fichas virtuales)',r.poker||[],x=>`${x.chips} fichas`)}
  ${list('🌊 Gente de Monstruito',r.social||[],x=>`${x.followers} amigos · ${x.posts} publicaciones`)}</div></div>`)}catch(e){shell(err(e))}}
 async function loadBadges(uid){const el=$('#badgesBox');if(!el)return;try{const r=await api('badges',{uid});
- el.innerHTML=(r.badges||[]).length?r.badges.map(b=>`<span class="pill">${b.icon} ${esc(b.name)}</span>`).join(' '):'<span class="muted">Sin insignias todavía. Publica, sube fotos o juega para ganarlas.</span>'}catch(e){}}
+ const _b=(r.badges||[]).filter(b=>!/zombi/i.test((b.name||'')+(b.icon||'')));el.innerHTML=_b.length?_b.map(b=>`<span class="pill">${b.icon} ${esc(b.name)}</span>`).join(' '):'<span class="muted">Sin insignias todavía. Publica, sube fotos o juega para ganarlas.</span>'}catch(e){}}
 async function setFrame(frame){try{await api('setFrame',{frame});me.frame=frame;alert('Marco guardado ✔');settings()}catch(e){alert(e)}}
 function settingsExtrasHtml(){return`<div class="card"><h2>✨ Personaliza Monstruito</h2>
  <div class="row" style="flex-wrap:wrap">
@@ -1122,7 +1281,8 @@ async function localApi(a,d){
  if(!myId)throw'Inicia sesión';
  const meU=db.users.find(u=>u.id==myId); if(!meU)throw'Inicia sesión';
  if(a=='me')return{me:pub(meU)};
- if(a=='updateProfile'){Object.assign(meU,{name:d.name,bio:d.bio,city:d.city,country:d.country||meU.country||'ES',status:d.status,photo:d.photo||meU.photo});save();return{me:pub(meU)}}
+ if(a=='updateProfile'){Object.assign(meU,{name:d.name,bio:d.bio,city:d.city,country:d.country||meU.country||'ES',status:d.status,photo:d.removePhoto?'':(d.photo||meU.photo||''),cover:d.removeCover?'':(d.cover||meU.cover||'')});save();return{me:pub(meU)}}
+  if(a=='setPhotoAs'){const p=db.photos.find(x=>x.id==d.id&&x.uid==myId);if(!p)throw'Esa foto no es tuya o ya no existe';if(d.kind=='profile')meU.photo=p.photo;else if(d.kind=='cover')meU.cover=p.photo;else throw'Elige foto de perfil o portada';save();return{me:pub(meU)}}
  if(a=='changePass'){if(meU.hash!=await sha(meU.salt+d.old))throw'Contraseña actual incorrecta';if(d.new.length<6)throw'Mínimo 6 caracteres';meU.salt=Math.random().toString(36).slice(2);meU.hash=await sha(meU.salt+d.new);save();return{ok:1}}
  if(a=='feed'||a=='profilePosts'){let ps=db.posts.filter(p=>a=='profilePosts'?(p.wall==d.wall&&!p.group):(!p.group&&(p.uid==myId||p.wall==myId||db.follows.some(f=>f.a==myId&&f.b==p.uid))));return{posts:ps.filter(p=>!d.before||p.id<d.before).sort((x,y)=>y.ts-x.ts).map(p=>({...p,uname:uname(p.uid),uphoto:uphoto(p.uid),...counts('post',p.id)}))}}
  if(a=='createPost'){if(!(d.text||'').trim()&&!d.photo&&!d.video)throw'Escribe algo o añade una foto o un vídeo';const p={id:uid(),uid:myId,wall:d.wall||myId,text:(d.text||'').trim(),photo:d.photo||'',video:d.video||'',thumb:d.thumb||'',ts:Date.now()};db.posts.push(p);notify(p.wall,myId,'ha escrito en tu tablón');save();return{id:p.id}}
@@ -1135,9 +1295,9 @@ async function localApi(a,d){
  if(a=='follow'){const i=db.follows.findIndex(f=>f.a==myId&&f.b==d.uid);if(i>=0)db.follows.splice(i,1);else{db.follows.push({a:myId,b:d.uid});notify(d.uid,myId,'te ha añadido como amigo')}save();return{ok:1}}
  if(a=='albums'){const u=d.uid||myId;return{albums:db.albums.filter(x=>x.uid==u).map(al=>({...al,n:db.photos.filter(p=>p.album==al.id).length,cover:(db.photos.filter(p=>p.album==al.id).sort((x,y)=>y.ts-x.ts)[0]||{}).photo||''}))}}
  if(a=='createAlbum'){if(!d.title.trim())throw'Pon un nombre al álbum';const al={id:uid(),uid:myId,title:d.title.trim(),ts:Date.now()};db.albums.push(al);save();return{id:al.id}}
- if(a=='addPhoto'){let al=db.albums.find(x=>x.id==d.album&&x.uid==myId);if(!al){al={id:uid(),uid:myId,title:'Mis fotos',ts:Date.now()};db.albums.push(al)}const p={id:uid(),uid:myId,album:al.id,caption:d.caption||'',photo:d.photo,ts:Date.now()};db.photos.push(p);save();return{id:p.id}}
+ if(a=='addPhoto'){let al=db.albums.find(x=>x.id==d.album&&x.uid==myId);if(!al){al={id:uid(),uid:myId,title:'Mis fotos',ts:Date.now()};db.albums.push(al)}const p={id:uid(),uid:myId,album:al.id,caption:d.caption||'',photo:d.photo,ts:Date.now()};db.photos.push(p);save();return{id:p.id,album:al.id,photo:p}}
  if(a=='photos'){let ps=db.photos.filter(p=>d.album?p.album==d.album:p.uid==(d.uid||myId));return{photos:ps.sort((x,y)=>y.ts-x.ts).map(p=>({...p,uname:uname(p.uid),...counts('photo',p.id)}))}}
- if(a=='deletePhoto'){db.photos=db.photos.filter(p=>!(p.id==d.id&&p.uid==myId));save();return{ok:1}}
+ if(a=='deletePhoto'){const p=db.photos.find(x=>x.id==d.id&&x.uid==myId);if(!p)throw'Esa foto no es tuya o ya no existe';if(meU.photo==p.photo)meU.photo='';if(meU.cover==p.photo)meU.cover='';db.photos=db.photos.filter(x=>x.id!=d.id);save();return{ok:1,me:pub(meU)}}
  if(a=='conversations')return{people:db.users.filter(u=>u.id!=myId).map(u=>{const ms=db.msgs.filter(m=>(m.frm==myId&&m.tou==u.id)||(m.frm==u.id&&m.tou==myId)).sort((x,y)=>y.ts-x.ts);return{...pub(u),last:ms[0]?.text||'',ts:ms[0]?.ts||0,unread:db.msgs.filter(m=>m.frm==u.id&&m.tou==myId&&!m.read).length}}).sort((x,y)=>y.ts-x.ts)};
  if(a=='messages'){db.msgs.forEach(m=>{if(m.frm==d.uid&&m.tou==myId)m.read=1});save();const all=db.msgs.filter(m=>(m.frm==myId&&m.tou==d.uid)||(m.frm==d.uid&&m.tou==myId));const sel=d.before?all.filter(m=>m.id<d.before).slice(-100):d.since?all.filter(m=>m.id>d.since):all.slice(-100);return{messages:sel.map(m=>({...m,...mrc('dm',m.id)})),peerRead:Math.max(0,...all.filter(m=>m.frm==myId&&m.read).map(m=>m.id)),peerTyping:false}}
  if(a=='sendMsg'){if(!(d.text||'').trim()&&!d.attachment)throw'Escribe un mensaje o adjunta algo';const at=d.attachment||{};const repM=d.replyTo?db.msgs.find(x=>x.id==d.replyTo):null;const m={id:uid(),frm:myId,tou:d.uid,text:(d.text||'').trim(),ts:Date.now(),read:0,replyTo:d.replyTo||0,reply_text:repM?(repM.text||'').slice(0,160):'',reply_name:repM?uname(repM.frm):'',attach_name:at.name||'',attach_mime:at.mime||'',attach_kind:at.kind||'',attach_duration:at.duration||0,attach_url:at.data||''};db.msgs.push(m);notify(d.uid,myId,'te ha enviado un mensaje privado');save();return{ok:1,id:m.id,ts:m.ts}}
@@ -1217,7 +1377,7 @@ async function localApi(a,d){
  if(a=='reportUser'){if(!db.users.some(u=>u.id==d.uid))throw'Usuario no encontrado';
   db.userReports.push({id:uid(),uid:d.uid,reporter:myId,reason:(d.reason||'').slice(0,300),ts:Date.now()});save();return{ok:1,reported:1}}
  if(a.startsWith('call')||a.startsWith('live'))throw'Eso necesita el modo online, para hablar con otra gente. Actívalo en Ajustes > Conexión.';
- if(a.startsWith('game')||a.startsWith('poker'))throw'Ese juego necesita el modo online';
+ if(a.startsWith('game')||a.startsWith('poker')||a.startsWith('cartas'))throw'Ese juego necesita el modo online';
  throw'Acción no válida';
 }
 let serverAwakeUntil=0;
@@ -1258,7 +1418,9 @@ const SAFE_RETRY=new Set(['login','me','feed','profilePosts','chatHistory','chat
 const _apiInFlight=new Map();
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
- if(!navigator.onLine)throw'Sin conexión a Internet';
+ // v26: no fiarse de navigator.onLine: en la WebView de Android puede
+ // decir false habiendo red, y Mensajes se quedaba 'sin conexión'.
+ // Se intenta la petición real y solo falla si el servidor no responde.
  const silent=['chatHistory','messages','notifications','gameState','gameMove','pokerState','callPoll','livePoll','liveState','stories','typing','msgReact','reportUser','feed','people','conversations','chatRooms','groups','events','polls','leaderboards','badges','liveList','gameList','zombieList','pokerList','saved','searchAll','comments','profile','profilePosts','photos','albums','me'].includes(a);
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  // v19: lecturas idénticas simultáneas comparten una sola petición.
@@ -1308,12 +1470,12 @@ function thumbUrl(u,w){if(!u||typeof u!='string')return u||'';if(u.includes('/me
 function avatar(u,cls='avatar'){const ph0=u?fillAvatar(u.id,u.photo):'';const ph=thumbUrl(ph0,cls=='bigava'?480:96);return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#4c1d95;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
 function logoHtml(){return `${mascotImg()}<span>Monstru<span class="accent">ito</span></span>`}
 function header(unread=0){
- const active=v=>view==v||(v=='jugar'&&['juego','poker','zombis'].includes(view))||(v=='mensajes'&&view=='chat');
- const tab=(v,ic,label,badge)=>`<button class="${active(v)?'on':''}" onclick="go('${v}')" aria-label="${label}"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+ const active=v=>view==v||(v=='mensajes'&&view=='chat')||(v=='perfil'&&view=='perfil');
+ const tab=(v,ic,label,badge)=>`<button class="${active(v)?'on':''}" onclick="${v=='perfil'?'profile(me.id)':`go('${v}')`}" aria-label="${label}"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
  const meAvatar=me?avatar(me):'';
  return`<div class="top"><div class="topin"><div class="logowrap"><div class="logo">${logoHtml()}</div><div class="tagline">Conecta. Comparte. Disfruta.</div></div>
- <div class="topicons"><button onclick="go('buscar')" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button><button onclick="go('notificaciones')" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button><button onclick="profile(me.id)" aria-label="Mi perfil">${meAvatar}</button></div></div></div>
- <div class="bottomnav">${tab('inicio','<svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg>','Inicio')}${tab('gente','<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.7-5 5.5-5s4.9 1.6 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15.2c2.3.2 3.7 1.7 4.2 4.3"/></svg>','Amigos')}<button class="createbtn" onclick="createMenu()" aria-label="Crear"><span class="pluscircle">+</span></button>${tab('mensajes','<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>','Chat',unreadCache.msgs)}${tab('jugar','<svg viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.8-2.2 5-5 5-1.5 0-2.6-.7-3.4-1.6H10.4C9.6 17.3 8.5 18 7 18c-2.8 0-5-2.2-5-5a5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>','Juegos')}</div>`}
+ <div class="topicons"><button onclick="go('buscar')" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button><button onclick="go('notificaciones')" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button><button onclick="go('ajustes')" aria-label="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg></button><button onclick="profile(me.id)" aria-label="Mi perfil">${meAvatar}</button></div></div></div>
+ <div class="bottomnav">${tab('inicio','<svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg>','Inicio')}${tab('gente','<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.7-5 5.5-5s4.9 1.6 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15.2c2.3.2 3.7 1.7 4.2 4.3"/></svg>','Amigos')}<button class="createbtn" onclick="createMenu()" aria-label="Crear"><span class="pluscircle">+</span></button>${tab('mensajes','<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>','Chats',unreadCache.msgs)}${tab('perfil','<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-3.8 3.8-5.7 7.5-5.7s6.7 1.9 7.5 5.7"/></svg>','Perfil')}</div>`}
 function createMenu(){showOverlay(`<div class="ttl">Crear en Monstruito</div><p class="sub">Elige qué quieres compartir con tu gente.</p>
  <div class="menulist" style="text-align:left">
  <a onclick="closeOverlay();go('inicio');setTimeout(()=>{const t=document.getElementById('postText');if(t){t.focus();t.scrollIntoView({block:'center'})}},350)"><span class="ic">✍️</span>Nueva publicación</a>
@@ -1333,19 +1495,50 @@ async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver
 async function shell(html){nativeSession();document.body.classList.toggle('inconv',html.includes('convwrap'));$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);saveMeCache();refreshBadges();
  if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},60000);startCallPolling()}
 function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
- ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('poker')">🃏 Póker con amigos</a><a onclick="go('zombis')">🧟 Oleada Zombi</a><a onclick="go('encuestas')">📊 Encuestas</a><a onclick="go('quedadas')">📅 Quedadas</a><a onclick="go('ayuda')">🆘 Ayuda</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('directos')">🔴 Directos</a><a onclick="go('grupos')">👥 Grupos</a><a onclick="go('buscar')">🔎 Buscar</a><a onclick="go('guardados')">🔖 Guardados</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
+ ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('poker')">🃏 Póker con amigos</a><a onclick="go('cartas')">🎴 Monstruito Cartas</a><a onclick="go('encuestas')">📊 Encuestas</a><a onclick="go('quedadas')">📅 Quedadas</a><a onclick="go('ayuda')">🆘 Ayuda</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('directos')">🔴 Directos</a><a onclick="go('grupos')">👥 Grupos</a><a onclick="go('buscar')">🔎 Buscar</a><a onclick="go('guardados')">🔖 Guardados</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
  <p class="muted">Modo: ${mode=='local'?'local en este móvil':'online con tu gente'}</p></div></div>`}
 function err(e){return`<div class="err">${esc(e)}</div>`}
-async function go(v){chatGen++;dmGen++;if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(v!='juego'&&typeof stopGameTimers=='function')stopGameTimers();if(v!='poker'&&typeof stopPokerTimers=='function')stopPokerTimers(); if(v!='zombis'&&typeof stopZombieTimers=='function')stopZombieTimers();if(v!='directos'&&typeof liveCleanup=='function')liveCleanup(true);if(typeof cancelRecording=='function')cancelRecording();view=v;try{
- if(v=='inicio')return feed(); if(v=='juego')return game?gameScreen():gameView(); if(v=='poker')return poker?pokerScreen():pokerView(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
+async function go(v){chatGen++;dmGen++;if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(v!='juego'&&typeof stopGameTimers=='function')stopGameTimers();if(v!='poker'&&typeof stopPokerTimers=='function')stopPokerTimers(); if(v!='cartas'&&typeof stopCartasTimers=='function')stopCartasTimers(); if(v!='zombis'&&typeof stopZombieTimers=='function')stopZombieTimers();if(v!='directos'&&typeof liveCleanup=='function')liveCleanup(true);if(typeof cancelRecording=='function')cancelRecording();view=v;try{
+ if(v=='inicio')return feed(); if(v=='juego')return jugarView(); if(v=='poker')return poker?pokerScreen():pokerView(); if(v=='cartas')return cartas?cartasScreen():cartasView(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
  if(v=='gente')return people(''); if(v=='mensajes')return conversations(); if(v=='notificaciones')return notifications(); if(v=='ajustes')return settings();
- if(v=='jugar')return jugarView(); if(v=='mas')return masView(); if(v=='grupos')return groupsView(''); if(v=='directos')return liveS?liveRoom():liveView(); if(v=='buscar')return searchView(''); if(v=='guardados')return savedView(); if(v=='encuestas')return pollsView(); if(v=='quedadas')return eventsView(); if(v=='ayuda')return helpView(); if(v=='zombis')return zombieView(); if(v=='clasificaciones')return rankingsView();
+ if(v=='jugar')return jugarView(); if(v=='mas')return masView(); if(v=='grupos')return groupsView(''); if(v=='directos')return liveS?liveRoom():liveView(); if(v=='buscar')return searchView(''); if(v=='guardados')return savedView(); if(v=='encuestas')return pollsView(); if(v=='quedadas')return eventsView(); if(v=='ayuda')return helpView(); if(v=='zombis')return jugarView(); if(v=='clasificaciones')return rankingsView();
 }catch(e){shell(err(e))}}
+const TRIVIA=[['¿Capital de España?',['Madrid','Barcelona','Valencia'],0],['¿Cuántos lados tiene un hexágono?',['5','6','7'],1],
+['¿Planeta rojo?',['Venus','Júpiter','Marte'],2],['¿Cuántos minutos tiene una hora y media?',['80','90','100'],1],
+['¿Río que pasa por Bilbao?',['Nervión','Ebro','Duero'],0],['¿Cuántos jugadores hay en un equipo de fútbol en el campo?',['10','11','12'],1],
+['¿Color de mezclar azul y amarillo?',['Morado','Verde','Naranja'],1],['¿Cuántos días tiene un año bisiesto?',['365','366','364'],1],
+['¿Animal que es el mejor amigo del hombre?',['Gato','Perro','Caballo'],1],['¿Cuántas patas tiene una araña?',['6','8','10'],1]];
+let triviaIdx=0,triviaScore=0,triviaSet=[];
+function triviaView(){view='jugar';const day=Math.floor(Date.now()/86400000);
+ triviaSet=[0,1,2,3,4].map(i=>TRIVIA[(day+i*3)%TRIVIA.length]);triviaIdx=0;triviaScore=0;triviaPaint()}
+function triviaPaint(){const best=+localStorage.getItem('onda_trivia_best')||0;
+ if(triviaIdx>=triviaSet.length){if(triviaScore>best)localStorage.setItem('onda_trivia_best',triviaScore);
+  shell(`<div class="cols">${side()}<div><div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Trivia terminada: ${triviaScore}/5</h3><p class="muted">Tu récord: ${Math.max(best,triviaScore)}/5</p><button class="btn" onclick="go('jugar')">Volver a Juegos</button></div></div></div>`);return}
+ const q=triviaSet[triviaIdx];
+ shell(`<div class="cols">${side()}<div><div class="card"><h2>🧠 Trivia del día · ${triviaIdx+1}/5</h2><p style="font-size:19px">${esc(q[0])}</p>
+ ${q[1].map((o,i)=>`<button class="btn2" style="display:block;width:100%;margin:8px 0;min-height:52px" onclick="triviaAnswer(${i})">${esc(o)}</button>`).join('')}
+ <p class="muted">Aciertos: ${triviaScore} · Récord: ${best}/5</p></div></div></div>`)}
+function triviaAnswer(i){if(i===triviaSet[triviaIdx][2]){triviaScore++;alert('¡Correcto! 🎉')}else alert('No: era «'+triviaSet[triviaIdx][1][triviaSet[triviaIdx][2]]+'»');
+ triviaIdx++;triviaPaint()}
 function jugarView(){view='jugar';shell(`<div class="cols">${side()}<div><div class="hubgrid">
- <button class="hubcard" style="background:linear-gradient(120deg,#7c3aed,#2563eb 55%,#14b8a6)" onclick="go('juego')">${mascotImg()}<h2>⭐ Arena de Estrellas</h2><p>Muévete, recoge estrellas y aturde a tus amigos con burbujas. Sala privada con código.</p></button>
- <button class="hubcard" style="background:linear-gradient(120deg,#14532d,#0f766e 60%,#65a30d)" onclick="go('zombis')"><h2>🧟 Oleada Zombi</h2><p>Solo o cooperativo con amigos. Sobrevive a 10 oleadas y revive a tu equipo.</p></button>
  <button class="hubcard" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 45%,#0f766e)" onclick="go('poker')"><h2>🃏 Póker con amigos</h2><p>Texas Hold'em con fichas virtuales, sin dinero real. Mesa con foto de perfil, chat y voz.</p></button>
+ <button class="hubcard" style="background:linear-gradient(120deg,#e0263c,#7c3aed 55%,#2070d0)" onclick="go('cartas')"><h2>🎴 Monstruito Cartas</h2><p>Colores y cartas especiales, 2 a 4 jugadores o solo contra un bot. Di ¡UNO! y quédate sin cartas.</p></button>
+ <button class="hubcard" style="background:linear-gradient(120deg,#0f766e,#2070d0)" onclick="triviaView()"><h2>🧠 Trivia del día</h2><p>5 preguntas rápidas. Tu récord se guarda en este móvil.</p></button>
  </div></div></div>`)}
+function legalView(kind){view='legal';const priv=kind=='privacidad';
+ shell(`<div class="cols">${side()}<div><div class="card"><h2>${priv?'🔐 Privacidad':'📜 Términos y normas'}</h2>
+ ${priv?`<p><b>Qué guardamos:</b> tu cuenta (nombre, correo, ciudad, país), tu perfil y fotos, publicaciones, historias, mensajes privados y de chat, grupos y partidas. Las contraseñas se guardan cifradas con PBKDF2, nunca en claro.</p>
+ <p><b>Dónde:</b> servidor de Monstruito (Render) y base de datos Neon en la nube, para que puedas entrar desde otro móvil y recuperar tus mensajes. Las fotos y vídeos pueden guardarse en almacenamiento de objetos si está activado.</p>
+ <p><b>Permisos del móvil:</b> cámara y micrófono solo se piden cuando tú inicias una llamada, videollamada o directo, o haces una foto. Notificaciones solo para avisarte de mensajes. No se graba ni se escucha nada sin que lo inicies tú.</p>
+ <p><b>Tus derechos (RGPD):</b> puedes descargar todos tus datos y borrar tu cuenta desde Ajustes &gt; Privacidad y datos. Al borrar la cuenta se elimina tu perfil y tu contenido. También puedes bloquear, silenciar y denunciar a cualquier persona.</p>
+ <p><b>Quién ve qué:</b> tú eliges la privacidad de tu perfil y de cada publicación (todo Monstruito, solo amigos o solo yo). No vendemos tus datos ni hay publicidad.</p>`
+ :`<p>Monstruito es una red social pequeña para tu gente. Al usarla aceptas:</p>
+ <p>· Nada de acoso, amenazas, suplantación ni contenido ilegal. Puedes denunciar, silenciar y bloquear; las denuncias se revisan en la cola de moderación.</p>
+ <p>· Sube solo fotos y vídeos tuyos o con permiso. No subas datos personales de otras personas sin su consentimiento.</p>
+ <p>· Los juegos usan fichas virtuales sin valor: no hay dinero real ni premios.</p>
+ <p>· El servicio es gratuito y puede fallar o dormir unos minutos; haz copia de lo importante exportando tus datos.</p>
+ <p>· Si incumples las normas, tu cuenta puede limitarse o borrarse.</p>`}
+ <button class="btn2" onclick="go('mas')">← Volver</button></div></div></div>`)}
 function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class="card"><div class="row">${avatar(me)}<div><b>${esc(me.name)}</b><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div></div></div>
  <div class="menulist">
  <a onclick="profile(${me.id})"><span class="ic">👤</span>Mi perfil</a>
@@ -1358,8 +1551,9 @@ function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class=
  <a onclick="go('guardados')"><span class="ic">🔖</span>Guardados</a>
  <a onclick="go('gente')"><span class="ic">🧑‍🤝‍🧑</span>Gente</a>
  <a onclick="go('fotos')"><span class="ic">📷</span>Mis fotos y álbumes</a>
+ <a onclick="legalView('privacidad')"><span class="ic">🔐</span>Privacidad</a>
+ <a onclick="legalView('terminos')"><span class="ic">📜</span>Términos y normas</a>
  <a onclick="toggleDark();masView()"><span class="ic">🌙</span>Modo oscuro: ${document.body.classList.contains('dark')?'activado':'desactivado'}</a>
- <a onclick="go('zombis')"><span class="ic">🧟</span>Oleada Zombi (solo o con amigos)</a>
  <a onclick="go('encuestas')"><span class="ic">📊</span>Encuestas</a>
  <a onclick="go('quedadas')"><span class="ic">📅</span>Quedadas</a>
  <a onclick="go('clasificaciones')"><span class="ic">🏆</span>Clasificaciones y récords</a>
@@ -1369,7 +1563,7 @@ function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class=
  </div></div></div></div>`)}
 let authTab='login';
 function login(msg='',tab){if(tab)authTab=tab;view='login';const m=String(msg||'').replace(/^AUTH_REQUIRED:/,'');
- const form=authTab=='register'?`<h2>Crear mi cuenta</h2><input id="rname" autocomplete="name" placeholder="Nombre y apellidos"><input id="remail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="rpass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select>${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b></div>`:''}<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}"><button class="btn" onclick="doRegister()">Crear mi cuenta</button><p class="muted">Usa una contraseña única. Te daremos un código de recuperación: guárdalo.</p>`
+ const form=authTab=='register'?`<h2>Crear mi cuenta</h2><input id="rname" autocomplete="name" placeholder="Nombre y apellidos"><input id="remail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="rpass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select>${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b></div>`:''}<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}"><label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" id="rage" style="width:22px;height:22px"> Declaro que tengo 14 años o más y acepto las normas</label><button class="btn" onclick="doRegister()">Crear mi cuenta</button><p class="muted">Usa una contraseña única. Te daremos un código de recuperación: guárdalo.</p>`
  :authTab=='recover'?`<h2>Recuperar contraseña</h2><input id="xemail" type="email" autocomplete="email" placeholder="Tu correo de Monstruito"><input id="xcode" placeholder="Código de recuperación"><input id="xnew" type="password" autocomplete="new-password" placeholder="Contraseña nueva (mínimo 6)"><button class="btn" onclick="doRecover()">Cambiar contraseña</button><a class="authlink" onclick="login('','login')">Volver a iniciar sesión</a>`
  :`<h2>Iniciar sesión</h2><input id="lemail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña"><button class="btn" onclick="doLogin()">Entrar</button><a class="authlink" onclick="login('','recover')">¿Olvidaste tu contraseña?</a>`;
  $('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div></div></div>
@@ -1383,9 +1577,37 @@ function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()|
 async function doLogin(){try{
  const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('inicio')}catch(e){login(e,'login')}}
 async function doRegister(){try{
- const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value,inviteCode:($('#rinvite')?$('#rinvite').value:'')});if(r.recoveryCode)alert('Guarda tu código de recuperación en un sitio seguro:\n\n'+r.recoveryCode+'\n\nSirve si olvidas tu contraseña. No lo compartas.');localStorage.removeItem('onda_invite');pendingInvite='';token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('perfil')}catch(e){login(e,'register')}}
+ if(!($('#rage')&&$('#rage').checked)){login('Debes declarar que tienes 14 años o más','register');return}
+ const r=await api('register',{ageOk:true,name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value,inviteCode:($('#rinvite')?$('#rinvite').value:'')});if(r.recoveryCode)alert('Guarda tu código de recuperación en un sitio seguro:\n\n'+r.recoveryCode+'\n\nSirve si olvidas tu contraseña. No lo compartas.');localStorage.removeItem('onda_invite');pendingInvite='';token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('perfil')}catch(e){login(e,'register')}}
 function logout(){chatGen++;dmGen++;if(typeof callCleanup=='function')callCleanup(true);if(typeof liveCleanup=='function')liveCleanup(true);if(typeof stopCallPolling=='function')stopCallPolling();if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(badgeTimer){clearInterval(badgeTimer);badgeTimer=null}clearSessionLocal();login('Sesión cerrada.','login')}
-function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=dataSaver()?720:1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',dataSaver()?0.62:0.82))};img.src=URL.createObjectURL(f)}
+function photoDataUrl(c){try{const w=c.toDataURL('image/webp',dataSaver()?0.6:0.8);if(w.startsWith('data:image/webp'))return w}catch(e){}
+ return c.toDataURL('image/jpeg',dataSaver()?0.62:0.82)}
+function readPhoto(input,cb){const f=input.files&&input.files[0];if(!f)return;if(!/^image\//.test(f.type||'')){alert('Elige una foto (JPG o PNG). Ese archivo no es una imagen.');input.value='';return}const url=URL.createObjectURL(f);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);const max=dataSaver()?720:1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(photoDataUrl(c))};img.onerror=()=>{URL.revokeObjectURL(url);alert('No se pudo leer esa foto. Prueba con otra imagen JPG o PNG.')};img.src=url}
+let cropState=null;
+function pickProfileImage(input,kind){const f=input.files&&input.files[0];input.value='';if(!f)return;if(!/^image\//.test(f.type||'')){alert('Elige una foto (JPG o PNG). Ese archivo no es una imagen.');return}const url=URL.createObjectURL(f);const img=new Image();img.onload=()=>openCropper(img,url,kind);img.onerror=()=>{URL.revokeObjectURL(url);alert('No se pudo leer esa foto. Prueba con otra imagen JPG o PNG.')};img.src=url}
+function openCropper(img,url,kind){closeCropper();const square=kind=='profile';cropState={img,url,kind,zoom:1,x:0,y:0};
+ const back=document.createElement('div');back.className='cropback';back.id='cropBack';
+ back.innerHTML=`<div class="cropbox"><h2>${square?'Ajusta tu foto de perfil':'Ajusta tu portada'}</h2><p class="muted">Arrastra la foto para encuadrarla y usa el zoom. ${square?'Se verá en círculo.':''}</p><div class="cropstage ${square?'square':'wide'}" id="cropStage"><img id="cropImg" alt=""></div><label>Zoom</label><input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1"><div class="editrow"><button class="btn2" onclick="closeCropper()">Cancelar</button><button class="btn" onclick="applyCrop()">Usar esta foto</button></div></div>`;
+ document.body.appendChild(back);const stage=$('#cropStage'),im=$('#cropImg');im.src=url;
+ const layout=()=>{if(!cropState)return;const W=stage.clientWidth,H=stage.clientHeight;const base=Math.max(W/img.naturalWidth,H/img.naturalHeight);const sc=base*cropState.zoom;const w=img.naturalWidth*sc,h=img.naturalHeight*sc;const mx=Math.max(0,(w-W)/2),my=Math.max(0,(h-H)/2);cropState.x=Math.max(-mx,Math.min(mx,cropState.x));cropState.y=Math.max(-my,Math.min(my,cropState.y));cropState.view={W,H,sc};im.style.width=w+'px';im.style.height=h+'px';im.style.transform=`translate(calc(-50% + ${cropState.x}px),calc(-50% + ${cropState.y}px))`};
+ cropState.layout=layout;requestAnimationFrame(layout);
+ $('#cropZoom').oninput=e=>{cropState.zoom=+e.target.value;layout()};
+ let drag=null;stage.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:cropState.x,cy:cropState.y};stage.setPointerCapture(e.pointerId)});
+ stage.addEventListener('pointermove',e=>{if(!drag)return;cropState.x=drag.cx+(e.clientX-drag.x);cropState.y=drag.cy+(e.clientY-drag.y);layout()});
+ stage.addEventListener('pointerup',()=>drag=null);stage.addEventListener('pointercancel',()=>drag=null)}
+function closeCropper(){const b=$('#cropBack');if(b)b.remove();if(cropState&&cropState.url)URL.revokeObjectURL(cropState.url);cropState=null}
+function applyCrop(){if(!cropState)return;const{img,kind,view,x,y}=cropState;const square=kind=='profile';const outW=square?720:1080,outH=square?720:608;
+ const srcW=view.W/view.sc,srcH=view.H/view.sc;const sx=(img.naturalWidth-srcW)/2-x/view.sc,sy=(img.naturalHeight-srcH)/2-y/view.sc;
+ const c=document.createElement('canvas');c.width=outW;c.height=outH;c.getContext('2d').drawImage(img,sx,sy,srcW,srcH,0,0,outW,outH);
+ const data=c.toDataURL('image/jpeg',0.85);closeCropper();
+ if(square){pendingProfilePhoto=data;removeProfilePhoto=false}else{pendingCoverPhoto=data;removeCoverPhoto=false}
+ refreshEditPreview()}
+function refreshEditPreview(){const pa=$('#editAva'),pc=$('#editCover');if(!pa&&!pc)return;
+ const photo=pendingProfilePhoto||(removeProfilePhoto?'':(me.photo||''));const cover=pendingCoverPhoto||(removeCoverPhoto?'':(me.cover||''));
+ if(pc)pc.innerHTML=cover?`<img src="${cover}" alt="Portada">`:'';
+ if(pa)pa.outerHTML=photo?`<img id="editAva" class="profileava" src="${photo}" alt="Foto de perfil">`:`<div id="editAva" class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`;
+ const note=$('#editNote');if(note)note.textContent='Foto lista. Pulsa «Guardar cambios» para que se vea en tu perfil.'}
+function clearPendingPhoto(kind){if(kind=='profile'){pendingProfilePhoto='';removeProfilePhoto=true}else{pendingCoverPhoto='';removeCoverPhoto=true}refreshEditPreview()}
 function relTime(ts){if(!ts)return'';const s=Math.max(0,(Date.now()-ts)/1000);if(s<3600)return'Hace '+Math.max(1,Math.floor(s/60))+' min';if(s<86400)return'Hace '+Math.floor(s/3600)+'h';return date(ts)}
 function postCard(p){const sharedKind={post:'una publicación',photo:'una foto',video:'un vídeo'}[p.shared_kind]||'';
  return`<div class="card" data-postid="${p.id}"><div class="posthead">${avatar({id:p.uid,name:p.uname,photo:p.uphoto})}<div class="who"><a onclick="profile(${p.uid})"><b>${esc(p.uname||'')}</b></a><span class="when">${p.ts?relTime(p.ts):''}${(p.group_name||p.gname)?` · en ${esc(p.group_name||p.gname)}`:''}${p.wall&&p.wall!=p.uid?' · en un tablón':''}</span></div>${me&&p.uid!=me.id?`<button class="followbtn" onclick="follow(${p.uid})">Seguir</button>`:''}<button class="dots" aria-label="Más opciones" onclick="profile(${p.uid})">···</button></div>
@@ -1412,7 +1634,7 @@ async function feed(){view='inicio';let r,sr,offline=false;
  try{[r,sr]=await Promise.all([api('feed'),api('stories').catch(()=>({stories:[]}))]);cacheFeed(r.posts||[])}
  catch(e){const cached=loadFeedCache();if(!cached.length)throw e;r={posts:cached};sr={stories:[]};offline=true}
  feedPaint(r,sr,offline)}
-function feedPaint(r,sr,offline){setTimeout(loadSuggestions,900);
+function feedPaint(r,sr,offline){setTimeout(loadSuggestions,900);setTimeout(loadHomeSections,400);
  setTimeout(()=>{const el=document.getElementById('trendBox');if(!el)return;
   const tags={};(r.posts||[]).forEach(p=>{((p.text||'').match(/#[\p{L}0-9_]+/gu)||[]).forEach(t=>tags[t]=(tags[t]||0)+1)});
   const top=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,6);
@@ -1422,13 +1644,19 @@ function feedPaint(r,sr,offline){setTimeout(loadSuggestions,900);
  shell(`<div class="cols">${side()}<div>
  ${offlineBarHtml(offline)}
  ${storiesHtml(storyList)}
- <div class="card composercard">${composerHtml('¿Qué estás pensando?','Publicar','publish()')}</div>
+ <div class="card composercard">${composerHtml('¿Qué estás pensando, '+(me.name||'').split(' ')[0]+'?','Publicar','publish()')}</div>
+ <div id="onlineBox"></div><div id="memoriesBox"></div>
  <div id="feedPosts">${r.posts.length?r.posts.map(postCard).join(''):`<div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Tu tablón está tranquilo</h3><p class="muted">Publica algo o busca gente real y añádela como amiga.</p><button class="btn" onclick="go('gente')">Buscar gente</button></div>`}</div>
+ <div id="groupsBox"></div>
+ <div class="card homesec gamesec"><h3>🎮 Juegos</h3><div class="gamerow">
+  <div class="gamecard"><div class="gic2">🃏</div><b>Póker con amigos</b><button class="btn" onclick="go('poker')">Entrar</button></div>
+  <div class="gamecard"><div class="gic2">🎴</div><b>Monstruito Cartas</b><button class="btn" onclick="go('cartas')">Entrar</button></div>
+ </div></div>
  <div id="trendBox"></div><div id="suggestBox"></div>
  ${r.posts.length?'<button class="btn2 loadolder" onclick="loadOlderFeed(this)">⬆️ Cargar anteriores</button>':''}
  </div></div>`)}
 async function publish(wall){try{if(pendingPhotoFilter&&pendingPostPhoto){pendingPostPhoto=await new Promise(res=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.filter=pendingPhotoFilter;x.drawImage(img,0,0);res(c.toDataURL('image/jpeg',0.85))};img.onerror=()=>res(pendingPostPhoto);img.src=pendingPostPhoto});pendingPhotoFilter=''}
- const text=$('#postText').value;if(!text.trim()&&!pendingPostPhoto&&!pendingPostVideo){alert('Escribe algo o añade una foto o un vídeo');return}await api('createPost',{text,photo:pendingPostPhoto,video:pendingPostVideo,thumb:pendingPostThumb,wall:wall||me.id});clearPendingMedia();wall&&wall!=me.id?profile(wall):feed()}catch(e){alert(e)}}
+ const text=$('#postText').value;if(!text.trim()&&!pendingPostPhoto&&!pendingPostVideo){alert('Escribe algo o añade una foto o un vídeo');return}await api('createPost',{text,photo:pendingPostPhoto,video:pendingPostVideo,thumb:pendingPostThumb,wall:wall||me.id,visibility:(document.getElementById('postVis')||{}).value||'public',publishAt:(()=>{const v=(document.getElementById('postCapsule')||{}).value;return v?new Date(v+'T09:00:00').getTime():0})()});clearPendingMedia();wall&&wall!=me.id?profile(wall):feed()}catch(e){alert(e)}}
 async function delPost(id){if(confirm('¿Borrar publicación?')){await api('deletePost',{id});go(view)}}
 async function likePost(id){await api('like',{kind:'post',target:id});go(view=='perfil'?'perfil':'inicio');if(view=='perfil')profile(curUser)}
 async function toggleComments(kind,id){const el=$('#com-'+kind+'-'+id);if(el.innerHTML){el.innerHTML='';return}const r=await api('comments',{kind,target:id});
@@ -1453,14 +1681,21 @@ function renderMediaPrev(){const el=$('#mediaPrev');if(!el)return;
  ((pendingPostPhoto||pendingPostVideo)?`<button class="btn2" style="margin-top:6px" onclick="clearPendingMedia();renderMediaPrev()">✖ Quitar foto/vídeo</button>`:'')}
 function pickPostPhoto(input){readPhoto(input,v=>{pendingPostPhoto=v;renderMediaPrev()});input.value=''}
 function pickPostVideo(input){readVideoFile(input,v=>{pendingPostVideo=v.video;pendingPostThumb=v.thumb;renderMediaPrev()})}
-function composerHtml(ph,btn,fn){return`<div class="composerrow">${me?avatar(me):''}<textarea id="postText" rows="2" placeholder="${esc(ph)}"></textarea></div><div id="mediaPrev" class="mediaprev"></div>
- <div class="composeractions"><label class="iconbtn" aria-label="Añadir foto" title="Foto">🖼️<input type="file" accept="image/*" hidden onchange="pickPostPhoto(this)"></label>
- <label class="iconbtn" aria-label="Añadir vídeo" title="Vídeo">🎬<input type="file" accept="video/*" hidden onchange="pickPostVideo(this)"></label>
- <button type="button" class="iconbtn" aria-label="Añadir emoji" title="Emoji" onclick="document.getElementById('emojiPick').classList.toggle('open')">😊</button>
- <button class="btn" onclick="${fn}">${btn}</button></div>
+function composerHtml(ph,btn,fn){return`<div class="composerrow">${me?avatar(me):''}<textarea id="postText" rows="2" placeholder="${esc(ph)}"></textarea><button type="button" class="sendplane" aria-label="${btn}" title="${btn}" onclick="${fn}">➤</button></div><div id="mediaPrev" class="mediaprev"></div>
+ <div class="composerchips"><label class="chip">🎬 Vídeo<input type="file" accept="video/*" hidden onchange="pickPostVideo(this)"></label>
+ <label class="chip">🖼️ Foto<input type="file" accept="image/*" hidden onchange="pickPostPhoto(this)"></label>
+ <button type="button" class="chip" onclick="composerLocation()">📍 Ubicación</button>
+ <button type="button" class="chip" onclick="composerStatus()">😊 Estado</button>
+ <button type="button" class="chip" onclick="document.getElementById('emojiPick').classList.toggle('open')">😍 Emoji</button></div>
+ <div class="composeractions"><label class="muted" style="flex:0 1 170px">🕰️ Cápsula <input type="date" id="postCapsule" style="width:auto;padding:8px"></label><select id="postVis" aria-label="Quién puede ver tu publicación" style="flex:0 1 190px;width:auto"><option value="public">🌍 Todo Monstruito</option><option value="amigos">👥 Solo mis amigos</option><option value="yo">🔒 Solo yo</option></select><button class="btn" style="flex:1" onclick="${fn}">${btn}</button></div>
  <div class="emojipick" id="emojiPick">${['😍','😂','❤️','👍','🔥','🎉','😮','🥰','💪','🌅'].map(e=>`<button type="button" onclick="insertEmoji('${e}')">${e}</button>`).join('')}</div>
  <details class="filterdetails"><summary>Filtros de foto</summary><div class="filterrow" aria-label="Filtros de foto">${[['Sin filtro',''],['Vivo','saturate(1.5) contrast(1.1)'],['Suave','brightness(1.08) saturate(.85)'],['Blanco y negro','grayscale(1)'],['Cálido','sepia(.45) saturate(1.2)']].map(f=>`<button type="button" onclick="applyPhotoFilter('${f[1]}')">${f[0]}</button>`).join('')}</div>
  <p class="muted">Vídeo: máximo 2,4 MB y 60 segundos. El filtro se aplica a la foto al publicar.</p></details>`}
+function composerLocation(){const place=prompt('¿Dónde estás? Escribe el sitio y se añade a tu publicación:','');if(!place||!place.trim())return;
+ const t=document.getElementById('postText');if(t){t.value=(t.value?t.value+'\n':'')+'📍 '+place.trim();t.focus()}}
+async function composerStatus(){const st=prompt('Tu estado (se ve en tu perfil):',me.status||'');if(st===null)return;
+ try{const r=await api('updateProfile',{name:me.name,bio:me.bio||'',city:me.city||'',country:me.country||'ES',status:st.trim()});
+  if(r.me)me=r.me;else me.status=st.trim();saveMeCache();alert('Estado actualizado: '+(me.status||'sin estado'))}catch(e){alert(e)}}
 function insertEmoji(e){const t=document.getElementById('postText');if(!t)return;t.value+=e;t.focus()}
 let pendingPhotoFilter='';
 function applyPhotoFilter(f){pendingPhotoFilter=f;const img=document.querySelector('#mediaPrev img');if(img)img.style.filter=f}
@@ -1507,11 +1742,14 @@ function mediaCard(p,kind){return`<div class="card"><div class="row" style="alig
 let storyList=[],storyIdx=0,pendingStory=null;
 function normalizeStories(r){if(!r)return[];let arr=r.stories||r.items||[];
  if(r.users)arr=r.users.flatMap(u=>(u.stories||[]).map(st=>({uid:u.id||u.uid,uname:u.name||u.uname,uphoto:u.photo||u.uphoto,...st})));
- return Array.isArray(arr)?arr:[]}
+ if(!Array.isArray(arr))return[];
+ const seen={},out=[];
+ for(const st of arr){const k=st.uid;if(seen[k]){seen[k].count=(seen[k].count||1)+1;continue}st.count=st.count||1;seen[k]=st;out.push(st)}
+ return out}
 function storiesHtml(list){return`<div class="card storiescard"><div class="stories">
  <button class="story create" onclick="document.getElementById('storyFile').click()"><span class="ring">${me.photo?`<img loading="lazy" decoding="async" src="${thumbUrl(me.photo,360)}">`:`<img src="${MASCOT}" alt="Monstruito">`}<span class="plusbadge">+</span></span><span class="nm">Crear historia</span></button>
  <input id="storyFile" type="file" accept="image/*,video/*" hidden onchange="pickStory(this)">
- ${list.map((st,i)=>{const img=thumbUrl(st.uphoto||st.thumb||st.photo||'',96);return`<button class="story" onclick="openStory(${i})"><span class="ring">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}</span></button>`}).join('')}
+ ${list.map((st,i)=>{const img=thumbUrl(st.uphoto||st.thumb||st.photo||'',96);return`<button class="story" onclick="openStory(${i})"><span class="ring">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}${st.count>1?' · '+st.count:''}</span></button>`}).join('')}
  </div>${list.length?'':'<p class="muted" style="margin:0 2px 8px">Todavía no hay historias de tu gente. Crea la primera.</p>'}</div>`}
 function showOverlay(html){let o=$('#ondaOverlay');if(!o){o=document.createElement('div');o.id='ondaOverlay';o.className='overlay';document.body.appendChild(o)}o.innerHTML=html;o.classList.add('open');return o}
 function closeOverlay(){const o=$('#ondaOverlay');if(o){o.classList.remove('open');o.innerHTML=''}pendingStory=null}
@@ -1522,7 +1760,8 @@ function storyComposer(media){pendingStory=media;showOverlay(`<div class="ttl">T
  <div class="storymedia">${media.video?`<video controls playsinline autoplay muted src="${media.video}"></video>`:`<img src="${media.photo}">`}</div>
  <input id="storyText" placeholder="Escribe algo (opcional)" maxlength="200">
  <div class="callbtns"><button class="btn2" onclick="closeOverlay()">Cancelar</button><button class="btn" onclick="publishStory()">Publicar historia</button></div>`)}
-async function publishStory(){if(!pendingStory)return;try{await api('createStory',{photo:pendingStory.photo||'',video:pendingStory.video||'',thumb:pendingStory.thumb||'',text:$('#storyText').value});closeOverlay();feed()}catch(e){alert(e)}}
+let publishingStory=false;
+async function publishStory(){if(!pendingStory||publishingStory)return;publishingStory=true;try{await api('createStory',{photo:pendingStory.photo||'',video:pendingStory.video||'',thumb:pendingStory.thumb||'',text:$('#storyText').value});closeOverlay();feed()}catch(e){alert(e)}finally{publishingStory=false}}
 function openStory(i){storyIdx=i;const st=storyList[i];if(!st)return;
  showOverlay(`<div class="row" style="align-items:center">${avatar({id:st.uid,name:st.uname||st.name,photo:st.uphoto})}<div style="flex:1"><b>${esc(st.uname||st.name||'')}</b><div style="opacity:.8;font-size:12px">${st.ts?date(st.ts):''}</div></div>
  <button class="callbtn" style="width:52px;height:52px;font-size:22px" aria-label="Cerrar" onclick="closeOverlay()">✖</button></div>
@@ -1603,16 +1842,21 @@ async function savedView(){view='guardados';const r=await api('saved');
  ${(!posts.length&&!photos.length&&!videos.length)?'<div class="card">Todavía no has guardado nada.</div>':''}
  </div></div>`)}
 
-async function profile(uid){view='perfil';curUser=uid;const r=await api('profile',{uid});const u=r.user;const posts=await api('profilePosts',{wall:uid});
- shell(`<div class="cols">${side()}<div><div class="card">${avatar(u,'bigava')}<h1>${esc(u.name)}</h1>
+async function profile(uid){view='perfil';curUser=uid;
+ shell(`<div class="cols">${side()}<div><div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Cargando perfil…</h3><p class="muted">Trayendo foto, portada y fotos desde la nube.</p></div></div></div>`);
+ const r=await api('profile',{uid});const u=r.user;const posts=await api('profilePosts',{wall:uid});
+ shell(`<div class="cols">${side()}<div><div class="card"><div class="profilecover">${u.cover?`<img src="${thumbUrl(u.cover,640)}" alt="Portada de ${esc(u.name)}">`:''}</div><div class="profilehead">${u.photo?`<img class="profileava" src="${thumbUrl(u.photo,360)}" alt="Foto de ${esc(u.name)}">`:`<div class="profileava">${esc((u.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(u.name)}</h1></div></div>
+ ${uid==me.id?`<div class="profileacts"><button class="btn" onclick="editProfile()">✏️ Editar perfil</button><label class="btn2">📷 Añadir foto<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this)"></label><button class="btn2" onclick="albums(${me.id})">🖼️ Mis fotos</button></div>`:''}
  ${u.status?`<p class="status">“${esc(u.status)}”</p>`:''}<p>${esc(u.bio||'')}</p><p class="muted">${esc(u.city||'')} · ${countryLabel(u.country)} · Amigos: ${r.followingCount} · Seguidores: ${r.followers}</p>
  ${uid!=me.id?`<p>${presenceHtml({online:u.online??r.online,lastSeen:u.lastSeen||r.lastSeen||u.last_seen})}</p>`:''}
- <div id="badgesBox" style="margin:8px 0"></div>${u.frame?`<p class="muted">Marco: ${esc(u.frame)}</p>`:''}${uid!=me.id?`<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="follow(${uid})">${r.following?'Quitar de amigos':'Añadir como amigo'}</button><button class="btn2" onclick="conversation(${uid},'${esc(u.name).replace(/'/g,'')}')">✉️ Mensaje</button><button class="btn2" style="flex:0 0 60px" aria-label="Llamada de voz" onclick="startCall(${uid},'${esc(u.name).replace(/'/g,'')}',false)">📞</button><button class="btn2" style="flex:0 0 60px" aria-label="Videollamada" onclick="startCall(${uid},'${esc(u.name).replace(/'/g,'')}',true)">🎥</button><button class="btn2" onclick="blockUser(${uid},'${esc(u.name).replace(/'/g,'')}','profile')">🚫 Bloquear</button><button class="btn2" onclick="reportUser(${uid},'${esc(u.name).replace(/'/g,'')}',0)">⚠️ Reportar</button></div>`:''}
+ <div id="badgesBox" style="margin:8px 0"></div>${u.frame?`<p class="muted">Marco: ${esc(u.frame)}</p>`:''}${uid!=me.id?`<div class="row" style="flex-wrap:wrap"><button class="btn" onclick="follow(${uid})">${r.following?'Quitar de amigos':'Añadir como amigo'}</button><button class="btn2" onclick="conversation(${uid},'${esc(u.name).replace(/'/g,'')}')">✉️ Mensaje</button><button class="btn2" style="flex:0 0 60px" aria-label="Llamada de voz" onclick="startCall(${uid},'${esc(u.name).replace(/'/g,'')}',false)">📞</button><button class="btn2" style="flex:0 0 60px" aria-label="Videollamada" onclick="startCall(${uid},'${esc(u.name).replace(/'/g,'')}',true)">🎥</button><button class="btn2" onclick="muteUser(${uid},'${esc(u.name).replace(/'/g,'')}')">🔇 Silenciar</button><button class="btn2" onclick="blockUser(${uid},'${esc(u.name).replace(/'/g,'')}','profile')">🚫 Bloquear</button><button class="btn2" onclick="reportUser(${uid},'${esc(u.name).replace(/'/g,'')}',0)">⚠️ Reportar</button></div>`:''}
  </div>
- <div class="card"><h2>Fotos recientes</h2>${r.photos.length?`<div class="grid">${r.photos.slice(0,8).map(p=>`<img loading="lazy" decoding="async" src="${p.photo}" onclick="photoDetail(${p.id},'${esc(p.caption||'').replace(/'/g,'')}','${p.photo}',${p.likes||0},${p.comments||0})">`).join('')}</div>`:'<p class="muted">Sin fotos todavía.</p>'}<p><a onclick="albums(${uid})">Ver álbumes de fotos →</a></p></div>
+ <div class="card"><h2>${uid==me.id?'Mis fotos':'Fotos recientes'}</h2><div class="photogrid">${uid==me.id?`<label class="addtile"><span class="plus">+</span>Añadir foto<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this)"></label>`:''}${r.photos.slice(0,uid==me.id?11:12).map(p=>photoCell(p,uid)).join('')}</div>${!r.photos.length&&uid!=me.id?'<p class="muted">Sin fotos todavía.</p>':''}<p><a onclick="albums(${uid})">Ver álbumes de fotos →</a></p></div>
  <div class="card"><h2>Amigos</h2>${r.friends.length?r.friends.map(f=>`<span class="pill"><a onclick="profile(${f.id})">${esc(f.name)}</a></span>`).join(''):'<span class="muted">Todavía sin amigos.</span>'}</div>
  <div class="card"><h2>Tablón de ${esc(u.name.split(' ')[0])}</h2>${composerHtml(uid==me.id?'¿Qué estás pensando?':'Escribe en su tablón…','Publicar en el tablón',`publish(${uid})`)}</div>
  ${posts.posts.map(postCard).join('')}</div></div>`);loadBadges(uid)}
+async function muteUser(uid,name){if(!confirm('¿Silenciar a '+name+'? Dejarás de ver sus publicaciones en tu tablón. Puedes deshacerlo en Ajustes.'))return;
+ try{await api('muteUser',{uid});alert(name+' silenciado 🔇');go('inicio')}catch(e){alert(e)}}
 async function follow(uid){await api('follow',{uid});profile(uid)}
 async function people(q){view='gente';const r=await api('people',{q});const list=(r.people||[]).filter(u=>u.id!=me.id);
  shell(`<div class="cols">${side()}<div><div class="card"><h2>Amigos</h2><p class="muted">Gente real de Monstruito. Añade a quien conozcas.</p>
@@ -1622,28 +1866,52 @@ async function people(q){view='gente';const r=await api('people',{q});const list
 async function albums(uid){view='fotos';curUser=uid;const r=await api('albums',{uid});shell(`<div class="cols">${side()}<div><div class="card"><h2>Álbumes de fotos</h2>
  ${uid==me.id?`<div class="row"><input id="albumTitle" placeholder="Nombre del nuevo álbum"><button class="btn" onclick="createAlbum()">Crear álbum</button></div>
  <h3>Subir una foto</h3><select id="albumSel">${r.albums.map(a=>`<option value="${a.id}">${esc(a.title)}</option>`).join('')}</select>
- <input id="caption" placeholder="Pie de foto (opcional)"><label class="btn2" style="display:block;text-align:center">📷 Elegir foto de la galería<input type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></label>`:''}
+ <input id="caption" placeholder="Pie de foto (opcional)"><label class="btn2" style="display:block;text-align:center">📷 Añadir fotos de la galería<input type="file" accept="image/*" multiple hidden onchange="uploadPhoto(this)"></label><label class="btn2" style="display:block;text-align:center;margin-top:8px">📸 Hacer una foto<input type="file" accept="image/*" capture="environment" hidden onchange="uploadPhoto(this)"></label><p class="savingnote" id="uploadNote"></p>`:''}
  </div><div class="grid">${r.albums.map(a=>`<div class="card" style="margin:0">${a.cover?`<img loading="lazy" decoding="async" src="${a.cover}" onclick="albumPhotos(${a.id},'${esc(a.title).replace(/'/g,'')}')">`:`<div style="height:130px;background:#e8f2fa;display:flex;align-items:center;justify-content:center;font-size:40px">📷</div>`}
  <p><a onclick="albumPhotos(${a.id},'${esc(a.title).replace(/'/g,'')}')"><b>${esc(a.title)}</b></a><br><span class="muted">${a.n} fotos</span></p></div>`).join('')}</div>
  </div></div>`)}
 async function createAlbum(){try{await api('createAlbum',{title:$('#albumTitle').value});albums(me.id)}catch(e){alert(e)}}
-function uploadPhoto(input){readPhoto(input,async v=>{try{await api('addPhoto',{album:+$('#albumSel').value,caption:$('#caption').value,photo:v});albums(me.id)}catch(e){alert(e)}})}
-async function albumPhotos(id,title){curAlbum=id;const r=await api('photos',{album:id});shell(`<div class="cols">${side()}<div><div class="card"><h2>${esc(title)}</h2><p><a onclick="albums(${curUser})">← Volver a álbumes</a></p>
- ${r.photos.length?`<div class="grid">${r.photos.map(p=>`<div><img loading="lazy" decoding="async" src="${p.photo}" onclick="photoDetail(${p.id},'${esc(p.caption||'').replace(/'/g,'')}','${p.photo}',${p.likes||0},${p.comments||0})"><div class="muted">${esc(p.caption||'')} · ❤️ ${p.likes} · 💬 ${p.comments}</div></div>`).join('')}</div>`:'<p>Este álbum está vacío.</p>'}
+async function uploadPhoto(input){const files=[...(input.files||[])];input.value='';if(!files.length)return;const note=$('#uploadNote');let ok=0;const errs=[];const album=+($('#albumSel')?.value||0),caption=$('#caption')?.value||'';
+ for(let i=0;i<files.length;i++){if(note)note.textContent=`Subiendo foto ${i+1} de ${files.length}…`;try{const v=await readPhotoFile(files[i]);await api('addPhoto',{album,caption:i==0?caption:'',photo:v});ok++}catch(e){errs.push(String(e))}}
+ if(ok)alert(ok==1?'Foto añadida ✔':ok+' fotos añadidas ✔');if(errs.length)alert(errs.join('\n'));albums(me.id)}
+async function albumPhotos(id,title){curAlbum=id;const r=await api('photos',{album:id});const own=curUser==me.id;shell(`<div class="cols">${side()}<div><div class="card"><h2>${esc(title)}</h2><p><a onclick="albums(${curUser})">← Volver a álbumes</a></p>
+ ${own?`<label class="btn" style="display:block;text-align:center;margin:10px 0">📷 Añadir fotos<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this,${id})"></label><p class="savingnote" id="uploadNote"></p>`:''}
+ ${r.photos.length?`<div class="photogrid">${r.photos.map(p=>photoCell(p,curUser,true)).join('')}</div>`:'<p>Este álbum está vacío.</p>'}
  </div></div></div>`)}
-async function photoDetail(id,caption,src,likes,comments){shell(`<div class="cols">${side()}<div><div class="card"><h2>Foto</h2><img class="photoimg" src="${src}"><p>${esc(caption)}</p>
+async function photoDetail(id,caption,src,likes,comments){const own=curUser==me.id;shell(`<div class="cols">${side()}<div><div class="card"><h2>Foto</h2><img class="photoimg" src="${src}"><p>${esc(caption)}</p>
  ${actBar('photo',{id,uid:curUser,likes:likes||0,comments:comments||0})}
+ ${own?`<div class="editrow"><button class="btn2" onclick="setPhotoAs(${id},'profile')">👤 Poner de perfil</button><button class="btn2" onclick="setPhotoAs(${id},'cover')">🖼️ Poner de portada</button><button class="btn2 danger" onclick="deleteMyPhoto(${id})">🗑️ Borrar foto</button></div>`:''}
  <p><button class="btn2" onclick="albums(${curUser||me.id})">← Volver a fotos</button></p></div></div></div>`)}
+function photoCell(p,uid,showCaption){const own=uid==me.id;return`<div class="photocell"><img loading="lazy" decoding="async" src="${thumbUrl(p.photo,360)}" alt="${esc(p.caption||'Foto')}" onclick="photoDetail(${p.id},'${esc(p.caption||'').replace(/'/g,'')}','${p.photo}',${p.likes||0},${p.comments||0})">${showCaption&&p.caption?`<div class="muted" style="font-size:13px">${esc(p.caption)}</div>`:''}<div class="muted" style="font-size:13px">❤️ ${p.likes||0} · 💬 ${p.comments||0}</div>${own?`<div class="phacts"><button onclick="setPhotoAs(${p.id},'profile')">Perfil</button><button onclick="setPhotoAs(${p.id},'cover')">Portada</button><button onclick="deleteMyPhoto(${p.id})">Borrar</button></div>`:''}</div>`}
+async function setPhotoAs(id,kind){try{const r=await api('setPhotoAs',{id,kind});if(r.me){me=r.me;cacheAvatar(me.id,me.photo);saveMeCache()}alert(kind=='profile'?'Foto de perfil actualizada ✔':'Portada actualizada ✔');profile(me.id)}catch(e){alert(e)}}
+async function deleteMyPhoto(id){if(!confirm('¿Borrar esta foto? No se podrá recuperar.'))return;try{const r=await api('deletePhoto',{id});if(r.me){me=r.me;saveMeCache()}alert('Foto borrada');profile(me.id)}catch(e){alert(e)}}
+function readPhotoFile(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type||'')){rej('«'+f.name+'» no es una imagen. Elige fotos JPG o PNG.');return}const url=URL.createObjectURL(f);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);const max=dataSaver()?720:1080,sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(photoDataUrl(c))};img.onerror=()=>{URL.revokeObjectURL(url);rej('No se pudo leer «'+f.name+'». Prueba con otra foto.')};img.src=url})}
+async function addGalleryPhotos(input,albumId){const files=[...(input.files||[])];input.value='';if(!files.length)return;const note=$('#uploadNote');let ok=0;const errs=[];
+ for(let i=0;i<files.length;i++){if(note)note.textContent=`Subiendo foto ${i+1} de ${files.length}…`;try{const v=await readPhotoFile(files[i]);await api('addPhoto',{album:albumId||0,caption:'',photo:v});ok++}catch(e){errs.push(String(e))}}
+ if(ok)alert(ok==1?'Foto añadida a tu perfil ✔':ok+' fotos añadidas a tu perfil ✔');if(errs.length)alert(errs.join('\n'));profile(me.id)}
 async function likePhoto(id){await api('like',{kind:'photo',target:id});alert('Te gusta esta foto')}
-async function conversations(peopleArg){view='mensajes';dmPeer=null;const cached=loadConvsCache();let people,offline=false;
+async function conversations(peopleArg){view='mensajes';dmPeer=null;const cached=loadConvsCache();let people=null,offline=false;
  if(Array.isArray(peopleArg)){people=peopleArg}
  else if(cached.length){people=cached;offline=true;
   api('conversations').then(r=>{cacheConvs(r.people||[]);if(view=='mensajes'&&!dmPeer)conversations(r.people||[])}).catch(()=>{})}
- else{try{const r=await api('conversations');people=r.people||[];cacheConvs(people)}catch(e){people=[];offline=true}}
+ else{
+  // v26: sin copia local se carga de la nube, con estado visible y
+  // reintentos automáticos. Nunca 'sin conexión' por un fallo puntual.
+  shell(`<div class="cols">${side()}<div>${cloudBarHtml('loading')}<div class="card"><h2>✉️ Mensajes</h2><p class="muted">☁️ Cargando tus conversaciones desde la nube…</p></div></div></div>`);
+  let lastErr='';
+  for(let i=0;i<4&&people===null;i++){
+   try{const r=await api('conversations');people=r.people||[];cacheConvs(people)}
+   catch(e){lastErr=String(e);if(lastErr.startsWith('AUTH_REQUIRED'))break;if(i<3){wakeServer(true);await sleep(1500*(i+1));if(view!='mensajes'||dmPeer)return}}
+  }
+  if(people===null){
+   if(lastErr.startsWith('AUTH_REQUIRED')){alert('Tu sesión ha caducado. Entra otra vez y tus mensajes de la nube volverán a aparecer.');logout();return}
+   shell(`<div class="cols">${side()}<div>${cloudBarHtml('offline')}<div class="card"><h2>✉️ Mensajes</h2><p>No se han podido cargar tus mensajes de la nube ahora mismo. <b>No se ha perdido nada:</b> siguen guardados en tu cuenta.</p><p class="muted">${esc(lastErr)}</p><button class="btn" onclick="conversations()">🔄 Reintentar</button></div></div></div>`);return}
+ }
  people.forEach(u=>cacheAvatar(u.id,u.photo));
- shell(`<div class="cols">${side()}<div>${offlineBarHtml(offline)}<div class="card"><h2>✉️ Mensajes</h2>
- ${people.length?people.map(u=>`<div class="convrow" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">${avatar(u)}<div class="grow"><b>${esc(u.name)}</b> <span class="muted">${countryLabel(u.country)}</span>${presenceHtml(u)?`<div>${presenceHtml(u)}</div>`:''}<div class="last">${esc(u.last||'Sin mensajes todavía. Saluda 👋')}</div></div><div class="when">${u.ts?hora(u.ts):''}${u.unread?`<br><span class="badge">${u.unread}</span>`:''}</div></div>`).join(''):(offline?'<p>Sin conexión y todavía no hay copia guardada de tus conversaciones en este teléfono. Cuando vuelva Internet se cargarán y quedará copia para la próxima vez.</p>':'<p>No hay otras cuentas todavía. En modo local crea otra cuenta en este móvil para probar; en modo online aparecerá la gente del servidor.</p>')}
+ shell(`<div class="cols">${side()}<div>${cloudBarHtml(offline?'offline':'ok')}<div class="card"><h2>✉️ Mensajes</h2>
+ ${people.length?people.map(u=>`<div class="convrow" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">${avatar(u)}<div class="grow"><b>${esc(u.name)}</b> <span class="muted">${countryLabel(u.country)}</span>${presenceHtml(u)?`<div>${presenceHtml(u)}</div>`:''}<div class="last">${esc(u.last||'Sin mensajes todavía. Saluda 👋')}</div></div><div class="when">${u.ts?hora(u.ts):''}${u.unread?`<br><span class="badge">${u.unread}</span>`:''}</div></div>`).join(''):'<p>No hay otras cuentas todavía. Cuando alguien se registre aparecerá aquí para escribirle.</p>'}
  </div></div></div>`);refreshBadges(true)}
+
 function dmHtml(m){regMsg('dm',m);
  const mine=m.frm==me.id;
  const ticks=mine?(m.pending?'<span class="clock">🕐</span>':(m.id<=dmPeerRead?'<span class="ticks">✓✓</span> leído':'<span class="ticks">✓</span> enviado')):'';
@@ -1659,23 +1927,23 @@ function dmAppend(msgs){
   box.insertAdjacentHTML('beforeend',dmHtml(m));
  }
  if(msgs.length){dmLastId=Math.max(dmLastId,...msgs.map(m=>m.id||0));
-  if(dmPeer)cacheSave('onda_conv_'+dmPeer.uid,msgs);
+  if(dmPeer)cacheSave(convKey(dmPeer.uid),msgs);
   const incoming=msgs.filter(m=>m.frm!=me.id);
   if(incoming.length&&document.hidden)notifyInApp('✉️ '+(dmPeer?dmPeer.name:'Nuevo mensaje'),(incoming[incoming.length-1].text||'Te ha enviado un adjunto').slice(0,90),'onda-dm-'+(dmPeer?dmPeer.uid:''))}
  dmScroll()}
 function dmRefreshTicks(){document.querySelectorAll('#dmBox .msg.me[data-mid]').forEach(e=>{
  const id=+e.dataset.mid;const t=e.querySelector('.ticks');if(t)t.outerHTML=id<=dmPeerRead?'<span class="ticks">✓✓</span> leído':'<span class="ticks">✓</span> enviado'})}
 async function conversation(uid,name){view='mensajes';curUser=uid;dmPeer={uid,name};replyState.dm=null;const gen=++dmGen;
- const cached=cacheLoad('onda_conv_'+uid);let r,offline=false;
+ const cached=cacheLoad(convKey(uid));let r,offline=false;
  if(cached.length){r={messages:cached,peerRead:Math.max(0,...cached.filter(m=>m.frm==me.id&&m.read).map(m=>m.id))};offline=true}
- else{try{r=await api('messages',{uid});cacheSave('onda_conv_'+uid,r.messages||[])}catch(e){r={messages:[]};offline=true}}
+ else{try{r=await api('messages',{uid});cacheSave(convKey(uid),r.messages||[])}catch(e){r={messages:[]};offline=true}}
  dmPeerRead=r.peerRead||0;dmLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
  const pres=presenceTxt({online:r.peerOnline??r.online,lastSeen:r.lastSeen||r.peerLastSeen});
  shell(`<div class="convwrap">
- ${offlineBarHtml(offline)}
+ ${cloudBarHtml(offline?'offline':'ok')}
  <div class="convhead"><button class="backbtn" onclick="conversations()" aria-label="Volver">←</button>${avatar({id:uid,name,photo:avatarCache[uid]||''})}<div style="flex:1;min-width:0"><h2>${esc(name)}</h2><div class="muted" id="dmPresence">${esc(pres)}</div></div><button class="backbtn" onclick="startCall(${uid},'${esc(name).replace(/'/g,'')}',false)" aria-label="Llamada de voz">📞</button><button class="backbtn" onclick="startCall(${uid},'${esc(name).replace(/'/g,'')}',true)" aria-label="Videollamada">🎥</button><button class="backbtn" onclick="profile(${uid})" aria-label="Perfil">👤</button></div>
  <div class="typingline" id="dmTyping" style="display:none"></div>
- <div class="chatbox" id="dmBox">${r.messages.length?'<button class="btn2 loadolder" onclick="loadOlderDm(this)">⬆️ Cargar anteriores</button>'+r.messages.map(dmHtml).join():'<p class="muted" id="dmEmpty" style="text-align:center">Todavía no hay mensajes. Escribe el primero 👋</p>'}</div>
+ <div class="chatbox" id="dmBox">${r.messages.length?'<button class="btn2 loadolder" onclick="loadOlderDm(this)">⬆️ Cargar anteriores</button>'+r.messages.map(dmHtml).join():`<div class="chatempty" id="dmEmpty">${mascotImg('')}<b>Sin mensajes todavía</b><span>Escribe el primero 👋</span><span>☁️ Se guardará en la nube para verlo en cualquier móvil.</span></div>`}</div>
  <div id="replyBar-dm"></div>
  ${attachComposerHtml('dm')}${stickerBar('dm')}
  <div class="composer"><button class="attachbtn" onclick="startRecording('dm')" aria-label="Grabar nota de voz">🎤</button><button class="attachbtn" onclick="document.getElementById('attachFile-dm').click()" aria-label="Adjuntar archivo">📎</button><input id="msgText" placeholder="Escribe un mensaje..." autocomplete="off" enterkeyhint="send" oninput="onComposerInput('dm',this)" onkeydown="if(event.key=='Enter')sendMsg()"><button class="sendbtn" onclick="sendMsg()" aria-label="Enviar">➤</button></div>
@@ -1689,13 +1957,13 @@ async function dmLoop(uid,gen){let first=true;
   try{
    const r=await api('messages',mode=='local'||first?{uid,since:dmLastId}:{uid,since:dmLastId,wait:1});first=false;
    if(gen!=dmGen)return;
-   hideOfflineBar();showTyping('dm',r);
+   hideOfflineBar();setCloudBar('ok');showTyping('dm',r);
    const pres=presenceTxt({online:r.peerOnline??r.online,lastSeen:r.lastSeen||r.peerLastSeen});
    const pe=$('#dmPresence');if(pe&&pres)pe.textContent=pres;
    if((r.peerRead||0)>dmPeerRead){dmPeerRead=r.peerRead;dmRefreshTicks()}
    if(r.messages&&r.messages.length){dmAppend(r.messages);refreshBadges()}
    if(mode=='local')await sleep(dataSaver()?2500:800);
-  }catch(e){first=false;showOfflineBar();await sleep(navigator.onLine?3000:5000)}
+  }catch(e){first=false;showOfflineBar();setCloudBar('offline');await sleep(3000)}
  }}
 async function sendMsg(){const inp=$('#msgText');const text=inp.value.trim();const att=pendingAttach.dm;const reply=replyState.dm;
  if((!text&&!att)||!dmPeer)return;
@@ -1711,7 +1979,7 @@ async function sendMsg(){const inp=$('#msgText');const text=inp.value.trim();con
   const sent={id:r.id,frm:me.id,tou:dmPeer.uid,text,ts:r.ts||Date.now(),...attFields,...replyFields};
   const el=box.querySelector(`[data-tmp="${tmp}"]`);
   if(el)el.outerHTML=dmHtml(sent);
-  if(r.id){dmLastId=Math.max(dmLastId,r.id);cacheSave('onda_conv_'+dmPeer.uid,[sent])}
+  if(r.id){dmLastId=Math.max(dmLastId,r.id);cacheSave(convKey(dmPeer.uid),[sent])}
  }catch(e){const el=box.querySelector(`[data-tmp="${tmp}"]`);if(el)el.remove();
   inp.value=text;saveDraft('dm',text);pendingAttach.dm=att;renderAttachPrev('dm');
   replyState.dm=reply;renderReplyBar('dm');alert(e)}
@@ -1739,30 +2007,31 @@ function chatAppend(msgs){
   if(m.uid==me.id){const tmp=[...box.querySelectorAll('[data-tmp]')].find(e=>e.dataset.text==(m.text||'')&&(!m.attach_name||e.dataset.attach==m.attach_name));if(tmp){tmp.outerHTML=chatMsgHtml(m);continue}}
   box.insertAdjacentHTML('beforeend',chatMsgHtml(m));
  }
- if(msgs.length){chatLastId=Math.max(chatLastId,...msgs.map(m=>m.id||0));cacheSave('onda_chat_'+chatRoom,msgs)}
+ if(msgs.length){chatLastId=Math.max(chatLastId,...msgs.map(m=>m.id||0));cacheSave(chatKey(chatRoom),msgs)}
  box.scrollTop=box.scrollHeight}
 async function chatView(room){view='chat';chatRoom=room||'internacional';localStorage.setItem('forti_chat_room',chatRoom);replyState.chat=null;
  const gen=++chatGen;
- const cached=cacheLoad('onda_chat_'+chatRoom);let r,offline=false;
+ const cached=cacheLoad(chatKey(chatRoom));let r,offline=false;
+ if(!cached.length)shell(`<div class="convwrap">${cloudBarHtml('loading')}<div class="convhead"><h2>💬 ${esc((ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom)}</h2><span class="muted">🟡 conectando…</span></div><div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}</button>`).join('')}</div><div class="chatbox"><div class="chatempty">${mascotImg('')}<b>Cargando desde la nube…</b><span>Un momento, trayendo los mensajes de esta sala.</span></div></div></div>`);
  if(cached.length){r={messages:cached,roomName:(ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom,online:[],onlineCount:null,roomCounts:{},blocked:[]};offline=false}
- else{try{r=await api('chatHistory',{room:chatRoom});cacheSave('onda_chat_'+chatRoom,r.messages||[])}
+ else{try{r=await api('chatHistory',{room:chatRoom});cacheSave(chatKey(chatRoom),r.messages||[])}
   catch(e){r={messages:[],roomName:(ROOMS.find(x=>x[0]==chatRoom)||[])[1]||chatRoom,online:[],onlineCount:0,roomCounts:{},blocked:[]};offline=true}}
  chatData=r;chatLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
  (r.online||[]).forEach(u=>cacheAvatar(u.id,u.photo));
  shell(`<div class="convwrap">
- ${offlineBarHtml(offline)}
+ ${cloudBarHtml(offline?'offline':'ok')}
  <div class="convhead"><h2>💬 ${esc(r.roomName||chatRoom)}</h2><span class="muted" id="chatOnline">${r.onlineCount==null?'🟡 conectando…':'🟢 '+r.onlineCount+' en línea'}</span></div>
  <div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}${r.roomCounts&&r.roomCounts[x[0]]?' ('+r.roomCounts[x[0]]+')':''}</button>`).join('')}</div>
  <div class="muted" id="chatPeople" style="padding:2px 4px">${(r.online||[]).map(u=>`${countryLabel(u.country)} ${esc(u.name)}`).join(' · ')}</div>
  <div class="typingline" id="chatTyping" style="display:none"></div>
  ${mode=='local'?`<div class="ok"><b>Modo local:</b> solo cuentas de este teléfono. Para chat real entre móviles entra online en Ajustes.</div>`:''}
- <div class="chatbox" id="chatBox">${r.messages.length?'<button class="btn2 loadolder" onclick="loadOlderChat(this)">⬆️ Cargar anteriores</button>'+r.messages.map(chatMsgHtml).join():'<p class="muted" id="chatEmpty" style="text-align:center">Todavía no hay mensajes en esta sala. Escribe el primero y saluda 👋</p>'}</div>
+ <div class="chatbox" id="chatBox">${r.messages.length?'<button class="btn2 loadolder" onclick="loadOlderChat(this)">⬆️ Cargar anteriores</button>'+r.messages.map(chatMsgHtml).join():`<div class="chatempty" id="chatEmpty">${mascotImg('')}<b>Esta sala está tranquila</b><span>Todavía no hay mensajes aquí.<br>Escribe el primero y saluda 👋</span><span>☁️ Los mensajes se guardan en la nube.</span></div>`}</div>
  <div id="replyBar-chat"></div>
  ${attachComposerHtml('chat')}${stickerBar('chat')}
- <div class="composer"><button class="attachbtn" onclick="startRecording('chat')" aria-label="Grabar nota de voz">🎤</button><button class="attachbtn" onclick="document.getElementById('attachFile-chat').click()" aria-label="Adjuntar archivo">📎</button><input id="chatText" maxlength="500" placeholder="Escribe en ${esc(r.roomName||'')}..." autocomplete="off" enterkeyhint="send" oninput="onComposerInput('chat',this)" onkeydown="if(event.key=='Enter')chatSend()"><button class="sendbtn" onclick="chatSend()" aria-label="Enviar">➤</button></div>
+ <div class="composer"><button class="attachbtn" onclick="startRecording('chat')" aria-label="Grabar nota de voz">🎤</button><button class="attachbtn" onclick="document.getElementById('attachFile-chat').click()" aria-label="Adjuntar archivo">📎</button><input id="chatText" maxlength="500" placeholder="Escribe un mensaje…" autocomplete="off" enterkeyhint="send" oninput="onComposerInput('chat',this)" onkeydown="if(event.key=='Enter')chatSend()"><button class="sendbtn" onclick="chatSend()" aria-label="Enviar">➤</button></div>
  <div id="chatBlocked">${blockedHtml(r.blocked)}</div>
  </div>`);
- const box=$('#chatBox');if(box)box.scrollTop=box.scrollHeight;
+ const box=$('#chatBox');if(box)box.scrollTop=box.scrollHeight;const _on=$('.roomgrid button.on');if(_on)_on.scrollIntoView({block:'nearest',inline:'center'});
  const inp=$('#chatText');if(inp){inp.value=loadDraft('chat');inp.addEventListener('focus',()=>setTimeout(()=>{if(box)box.scrollTop=box.scrollHeight},300))}
  showTyping('chat',r);
  chatLoop(gen)}
@@ -1772,14 +2041,14 @@ async function chatLoop(gen){let first=true;
   try{
    const r=await api('chatHistory',mode=='local'||first?{room:chatRoom,since:chatLastId}:{room:chatRoom,since:chatLastId,wait:1});first=false;
    if(gen!=chatGen)return;
-   hideOfflineBar();showTyping('chat',r);
+   hideOfflineBar();setCloudBar('ok');showTyping('chat',r);
    if(r.messages&&r.messages.length)chatAppend(r.messages);
    const on=$('#chatOnline');if(on)on.textContent='🟢 '+(r.onlineCount||0)+' en línea';
    const pp=$('#chatPeople');if(pp)pp.textContent=(r.online||[]).map(u=>countryLabel(u.country)+' '+u.name).join(' · ');
    const bl=$('#chatBlocked');if(bl&&r.blocked)bl.innerHTML=blockedHtml(r.blocked);
    (r.online||[]).forEach(u=>cacheAvatar(u.id,u.photo));
    if(mode=='local')await sleep(dataSaver()?2500:800);
-  }catch(e){first=false;showOfflineBar();await sleep(navigator.onLine?3000:5000)}
+  }catch(e){first=false;showOfflineBar();setCloudBar('offline');await sleep(3000)}
  }}
 async function chatSend(){const inp=$('#chatText');const t=inp.value.trim();const att=pendingAttach.chat;const reply=replyState.chat;
  if(!t&&!att)return;
@@ -1795,12 +2064,12 @@ async function chatSend(){const inp=$('#chatText');const t=inp.value.trim();cons
   const sent={id:r.id,uid:me.id,uname:me.name,uphoto:me.photo,ucountry:me.country,text:t,ts:r.ts||Date.now(),...attFields,...replyFields};
   const el=box.querySelector(`[data-tmp="${tmp}"]`);
   if(el)el.outerHTML=chatMsgHtml(sent);
-  if(r.id){chatLastId=Math.max(chatLastId,r.id);cacheSave('onda_chat_'+chatRoom,[sent])}
+  if(r.id){chatLastId=Math.max(chatLastId,r.id);cacheSave(chatKey(chatRoom),[sent])}
  }catch(e){const el=box.querySelector(`[data-tmp="${tmp}"]`);if(el)el.remove();
   inp.value=t;saveDraft('chat',t);pendingAttach.chat=att;renderAttachPrev('chat');
   replyState.chat=reply;renderReplyBar('chat');alert(e)}
  inp.focus()}
-async function chatDelete(id){if(confirm('¿Borrar tu mensaje?')){try{await api('chatDelete',{id});cacheRemove('onda_chat_'+chatRoom,m=>m.id==id);chatView(chatRoom)}catch(e){alert(e)}}}
+async function chatDelete(id){if(confirm('¿Borrar tu mensaje?')){try{await api('chatDelete',{id});cacheRemove(chatKey(chatRoom),m=>m.id==id);chatView(chatRoom)}catch(e){alert(e)}}}
 async function chatReport(id){try{await api('chatReport',{id,reason:'Reportado desde el chat'});alert('Mensaje reportado. Gracias.')}catch(e){alert(e)}}
 async function chatBlock(uid){if(confirm('¿Bloquear a esta persona? No verás sus mensajes del chat.')){try{await api('chatBlock',{uid});chatView(chatRoom)}catch(e){alert(e)}}}
 async function chatUnblock(uid){try{await api('chatUnblock',{uid});chatView(chatRoom)}catch(e){alert(e)}}
@@ -2008,13 +2277,12 @@ async function pokerQuick(){try{pokerEnter((await api('pokerQuick',{buyin:pkBuyi
 function pokerJoin(){pokerJoinCode(($('#pkCode').value||'').trim().toUpperCase())}
 async function pokerJoinCode(code){if(!code){alert('Escribe el código de la mesa');return}
  try{pokerEnter((await api('pokerJoin',{code,buyin:pkBuyin()})).poker)}catch(e){alert(e)}}
-const PK_SEATS=[[50,88],[8,62],[14,20],[50,9],[86,20],[92,62]];
+const PK_SEATS=[[50,86],[13,60],[16,17],[50,10],[84,17],[87,60]];
 function pokerScreen(){
  view='poker'; stopPokerTimers(); if(!poker)return pokerView();
  shell(`<div class="cols">${side()}<div>
- <div class="card"><h2>🃏 Póker · Mesa <span style="letter-spacing:2px">${esc(poker.code)}</span> ${poker.private?'🔒 privada':'🌍 pública'}</h2>
- <p class="muted">Fichas virtuales, sin dinero real. Ciegas 10/20.</p>
- <div class="row"><button class="btn2" onclick="pokerCopyCode()">📋 Copiar código para amigos</button>
+ <div class="card pkcardwrap"><h2 style="font-size:20px;margin:0">🃏 Póker · Mesa <span style="letter-spacing:2px">${esc(poker.code)}</span> ${poker.private?'🔒 privada':'🌍 pública'}</h2>
+ <div class="row" style="margin-top:6px"><button class="btn2" onclick="pokerCopyCode()">📋 Código</button>
  <span id="pkStartBtn"></span>
  <button class="btn2" onclick="pokerLeave()">Levantarme</button></div>
  <div id="pkWinner"></div>
@@ -2202,6 +2470,95 @@ function pokerRenderActions(){
 
 
 
+
+
+// ---- Monstruito Cartas (juego de colores original, tipo Uno) ----
+let cartas=null,cartasTimer=null,cartasSig='';
+function stopCartasTimers(){if(cartasTimer){clearInterval(cartasTimer);cartasTimer=null}}
+const CC_COLORS={rojo:'#e0263c',amarillo:'#f2b705',verde:'#159947',azul:'#2070d0',comodin:'#241243'};
+const CC_LABEL={salta:'⊘',cambia:'⇄',mas2:'+2',comodin:'★',mas4:'+4'};
+function ccCard(card,opts={}){if(!card)return'';
+ const col=CC_COLORS[card.c]||'#333';const label=CC_LABEL[card.v]||card.v;
+ const cls='cccard'+(opts.big?' big':'')+(opts.playable?' playable':'')+(opts.dim?' dim':'');
+ const click=opts.onclick?` onclick="${opts.onclick}"`:'';
+ return`<button type="button" class="${cls}" style="background:${card.c=='comodin'?'linear-gradient(135deg,#e0263c,#f2b705 35%,#159947 65%,#2070d0)':col}"${click} aria-label="Carta ${esc(card.c)} ${esc(label)}"><span class="cccorner">${esc(label)}</span><span class="ccoval">${esc(label)}</span><span class="cccorner br">${esc(label)}</span></button>`}
+function ccPlayable(card){if(!cartas||!cartas.top)return true;
+ return card.c=='comodin'||card.c==cartas.color||card.v==cartas.top.v}
+async function cartasView(){view='cartas';stopCartasTimers();cartas=null;
+ if(mode=='local'){shell(`<div class="cols">${side()}<div><div class="card"><h2>🃏 Monstruito Cartas</h2><p>Es online, para jugar con amigos o bots. Estás en modo local.</p></div></div></div>`);return}
+ let pub={rooms:[]};try{pub=await api('cartasList')}catch(e){}
+ shell(`<div class="cols">${side()}<div>
+ <div class="pkhero" style="background:linear-gradient(120deg,#e0263c,#7c3aed 55%,#2070d0)"><h1 style="color:#fff">🃏 Monstruito Cartas</h1>
+ <p>Colores, números y cartas especiales. 2 a 4 jugadores: sé el primero en quedarte sin cartas. Y di ¡UNO! cuando te quede una.</p></div>
+ <div class="card"><h2>Jugar</h2>
+ <button class="btn" style="width:100%;min-height:56px" onclick="cartasSolo()">▶️ Jugar solo contra un bot</button>
+ <div class="row" style="margin-top:8px"><button class="btn" onclick="cartasCreate(true)">🔒 Sala privada</button>
+ <button class="btn" onclick="cartasQuick()">🌍 Sala pública rápida</button></div>
+ <div class="row"><input id="ccCode" placeholder="Código de sala, ej. K7P2QX" style="text-transform:uppercase">
+ <button class="btn2" onclick="cartasJoin()">Unirme con código</button></div>
+ ${pub.rooms&&pub.rooms.length?`<h3>Salas públicas abiertas</h3>`+pub.rooms.map(r=>`<p>🃏 Sala <b>${esc(r.code)}</b> · ${r.players} jugadores · anfitrión ${esc(r.hostName)} <button class="btn2" onclick="cartasJoinCode('${esc(r.code)}')">Entrar</button></p>`).join(''):'<p class="muted">No hay salas públicas abiertas ahora. Crea una o juega solo contra un bot 🤖.</p>'}
+ </div>
+ <div class="card"><h3>Cómo se juega</h3><p class="muted">En tu turno juega una carta del color en juego, del mismo número o acción, o un comodín. ⊘ salta turno, ⇄ cambia el sentido, +2 y +4 hacen robar al siguiente, ★ comodín elige color. Si no puedes jugar, roba del mazo. Con 2 cartas pulsa ¡UNO! antes de jugar la penúltima o robarás 2.</p></div>
+ </div></div>`)}
+function cartasEnter(r){cartas=r;cartasSig='';cartasScreen()}
+async function cartasSolo(){try{cartasEnter((await api('cartasSolo')).cartas)}catch(e){alert(e)}}
+async function cartasCreate(priv){try{cartasEnter((await api('cartasCreate',{private:priv})).cartas)}catch(e){alert(e)}}
+async function cartasQuick(){try{cartasEnter((await api('cartasQuick')).cartas)}catch(e){alert(e)}}
+function cartasJoin(){cartasJoinCode(($('#ccCode').value||'').trim().toUpperCase())}
+async function cartasJoinCode(code){if(!code){alert('Escribe el código de la sala');return}
+ try{cartasEnter((await api('cartasJoin',{code})).cartas)}catch(e){alert(e)}}
+function cartasScreen(){view='cartas';stopCartasTimers();if(!cartas)return cartasView();
+ shell(`<div class="cols">${side()}<div><div class="card cccardwrap">
+ <div class="row" style="align-items:center"><h2 style="flex:1;margin:0">🃏 Cartas · <span style="letter-spacing:2px">${esc(cartas.code)}</span> ${cartas.private?'🔒':'🌍'}</h2>
+ <button class="btn2" onclick="cartasCopy()">📋 Código</button><button class="btn2" onclick="cartasLeave()">Salir</button></div>
+ <div id="ccMain"></div>
+ <div class="pkchat" style="margin-top:10px"><h3 style="margin:2px 0 8px">💬 Chat de la sala</h3>
+ <div class="pkchatmsgs" id="ccChatMsgs" style="max-height:150px"></div>
+ <div class="pkchatrow"><input id="ccChatText" maxlength="300" placeholder="Escribe a la sala…" onkeydown="if(event.key=='Enter')cartasChatSend()">
+ <button class="btn" onclick="cartasChatSend()">Enviar</button></div></div>
+ </div></div></div>`);
+ cartasRender(true);cartasTimer=setInterval(cartasPoll,1000)}
+function cartasCopy(){const t='Ven a jugar a Monstruito Cartas conmigo 🃏 Sala: '+cartas.code;
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Código copiado: '+cartas.code)).catch(()=>alert(t));else alert(t)}
+async function cartasLeave(){stopCartasTimers();try{await api('cartasLeave',{code:cartas.code})}catch(e){}cartas=null;cartasView()}
+async function cartasPoll(){if(view!='cartas'||!cartas)return;
+ try{const r=await api('cartasState',{code:cartas.code});cartas=r.cartas;cartasRender()}catch(e){}}
+async function cartasAct(action,extra={}){try{const r=await api(action,{code:cartas.code,...extra});cartas=r.cartas;cartasRender(true)}catch(e){alert(e);cartasPoll()}}
+function cartasPlay(i){const card=cartas.myHand[i];if(!card)return;
+ if(card.c=='comodin'){showOverlay(`<div class="ttl">Elige color</div><div class="cccolors">
+  ${['rojo','amarillo','verde','azul'].map(c=>`<button style="background:${CC_COLORS[c]}" onclick="closeOverlay();cartasAct('cartasPlay',{index:${i},color:'${c}'})">${c}</button>`).join('')}
+  </div><div class="callbtns"><button class="btn2" onclick="closeOverlay()">Cancelar</button></div>`);return}
+ cartasAct('cartasPlay',{index:i})}
+async function cartasChatSend(){const inp=$('#ccChatText');if(!inp||!cartas)return;const text=inp.value.trim();if(!text)return;
+ try{const r=await api('cartasChat',{code:cartas.code,text});inp.value='';cartas=r.cartas;cartasRender(true)}catch(e){alert(e)}}
+function cartasRender(force){if(!cartas||view!='cartas')return;const r=cartas;
+ const sig=JSON.stringify([r.status,r.turn,r.top,r.color,r.dir,r.winner,r.myHand,r.drawn,r.players.map(p=>[p.uid,p.count,p.saidUno]),r.log,r.chat]);
+ if(!force&&sig==cartasSig)return;cartasSig=sig;
+ const el=$('#ccMain');if(!el)return;
+ const others=r.players.filter(p=>p.uid!=me.id);
+ const mine=r.players.find(p=>p.uid==me.id);
+ const turnName=(r.players.find(p=>p.uid==r.turn)||{}).name||'';
+ el.innerHTML=`
+ <div class="ccothers">${others.map(p=>`<div class="ccplayer ${p.turn?'turn':''}">${avatar({name:p.name,photo:p.photo})}<b>${esc(p.name)}</b><span>${p.count} cartas${p.saidUno?' · ¡UNO!':''}${p.bot?' · bot':''}</span></div>`).join('')||'<p class="muted">Esperando jugadores… comparte el código o añade un bot.</p>'}</div>
+ <div class="cctable">
+  <div class="ccpile"><button type="button" class="cccard back" ${r.myTurn&&r.drawn===null?`onclick="cartasAct('cartasDraw')"`:'disabled'} aria-label="Robar del mazo"><span class="ccoval">👁️</span></button><span>Mazo · ${r.deckCount}${r.myTurn&&r.drawn===null?'<br><b>Toca para robar</b>':''}</span></div>
+  <div class="ccpile">${r.top?ccCard(r.top,{big:true}):'<div class="cccard empty big"></div>'}<span>Color en juego: <b style="color:${CC_COLORS[r.color]||'#fff'}">${esc(r.color||'—')}</b> · ${r.dir==1?'➡️ sentido normal':'⬅️ sentido inverso'}</span></div>
+ </div>
+ <p class="ccstatus">${r.status=='lobby'?'Esperando jugadores…':r.status=='finished'?`🏆 Gana <b>${esc((r.players.find(p=>p.uid==r.winner)||{}).name||'')}</b>`:r.myTurn?'🟢 <b>Tu turno</b>: toca una carta que encaje o roba del mazo':'Turno de <b>'+esc(turnName)+'</b>…'}</p>
+ ${r.status=='lobby'?`<div class="editrow">${r.host==me.id?`<button class="btn" onclick="cartasAct('cartasStart')">▶️ Empezar partida</button>
+  <button class="btn2" onclick="cartasAct('cartasBotAdd')">🤖 Añadir bot</button>
+  <button class="btn2" onclick="cartasAct('cartasBotRemove')">Quitar bot</button>`:'<p class="muted">Esperando a que quien creó la sala empiece…</p>'}
+  <button class="btn2" onclick="shareText('Ven a jugar a Monstruito Cartas conmigo 🃏 Sala: ${esc(r.code)}')">📲 Invitar</button></div>`:''}
+ ${r.status=='finished'&&r.host==me.id?`<div class="editrow"><button class="btn" onclick="cartasAct('cartasStart')">🔁 Otra partida</button></div>`:''}
+ ${mine?`<div class="ccmyhead"><b>Tus cartas (${r.myHand.length})</b>
+  ${r.status=='playing'?`<button class="btn ccuno" onclick="cartasAct('cartasUno')">📣 ¡UNO!</button>
+  ${r.myTurn&&r.drawn!==null?`<button class="btn2" onclick="cartasAct('cartasPass')">Pasar</button>`:''}`:''}</div>
+ <div class="cchand">${r.myHand.map((card,i)=>{const ok=r.myTurn&&ccPlayable(card)&&(r.drawn===null||r.drawn===i);
+   return ccCard(card,{playable:ok,dim:r.status=='playing'&&!ok,onclick:ok?`cartasPlay(${i})`:''})}).join('')||'<p class="muted">Sin cartas.</p>'}</div>`:''}
+ <div class="muted" style="margin-top:8px">${(r.log||[]).map(l=>`<div>· ${esc(l)}</div>`).join('')}</div>`;
+ const chatBox=$('#ccChatMsgs');
+ if(chatBox){chatBox.innerHTML=(r.chat||[]).length?r.chat.map(m=>`<div class="pkchatmsg ${m.uid==me.id?'me':''}">${avatar({name:m.name,photo:m.photo||''})}<div class="bub"><b>${esc(m.name)}</b><br>${esc(m.text)}</div></div>`).join(''):'<p class="muted">Todavía no hay mensajes. Saluda 👋</p>';chatBox.scrollTop=chatBox.scrollHeight}
+}
 
 // ---- Monstruito v10: notas de voz y adjuntos (chat y mensajes privados) ----
 const ATTACH_MAX=2.4*1024*1024;
@@ -2711,10 +3068,8 @@ function liveCleanup(notify){if(!liveS)return;const ls=liveS;liveS=null;
  if(ls.stream)ls.stream.getTracks().forEach(t=>t.stop());
  if(notify&&mode!='local')api(ls.isHost?'liveEnd':'liveLeave',{live:ls.id}).catch(()=>{})}
 function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
- <div class="card"><h2>Ajustes de mi perfil</h2>${avatar(me,'bigava')}<label class="btn2" style="display:block;text-align:center;margin:8px 0">Cambiar foto de perfil<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingProfilePhoto=v;alert('Foto lista, pulsa Guardar')})"></label>
- <label>Nombre</label><input id="sname" value="${esc(me.name)}"><label>Estado</label><input id="sstatus" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">
- <label>Ciudad</label><input id="scity" value="${esc(me.city||'')}"><label>País</label><select id="scountry">${countryOpts(me.country||'ES')}</select><label>Sobre ti</label><textarea id="sbio" rows="3">${esc(me.bio||'')}</textarea>
- <button class="btn" onclick="saveProfile()">Guardar perfil</button></div>
+ <div class="card"><h2>Mi perfil</h2><div class="editprev"><div class="profilecover">${me.cover?`<img src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div><div class="profilehead">${me.photo?`<img class="profileava" src="${thumbUrl(me.photo,360)}" alt="Foto de perfil">`:`<div class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(me.name)}</h1></div></div></div>
+ <div class="profileacts"><button class="btn" onclick="editProfile()">✏️ Editar perfil y foto</button><button class="btn2" onclick="albums(${me.id})">🖼️ Mis fotos</button></div></div>
  <div class="card"><h2>Apariencia</h2><button class="btn2" onclick="toggleDark();settings()">🌙 Modo oscuro: ${document.body.classList.contains('dark')?'activado':'desactivado'}</button></div>
  ${settingsExtrasHtml()}
  <div class="card"><h2>Contraseña</h2><input id="oldp" type="password" placeholder="Contraseña actual"><input id="newp" type="password" placeholder="Contraseña nueva"><button class="btn2" onclick="changePass()">Cambiar contraseña</button></div>
@@ -2722,20 +3077,56 @@ function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  <input id="serverIn" value="${server==DEFAULT_SERVER?'':esc(server)}" placeholder="Servidor de Monstruito (déjalo vacío para el de siempre)"><button class="btn2" onclick="saveMode2()">Guardar conexión y salir</button>
  <p class="muted">Almacenamiento gratuito: 1 GB para cuentas y 10 GB para fotos y archivos.</p><p class="muted">Online viene ya activado por defecto con el servidor de Monstruito. Local es solo una opción secundaria para cuentas guardadas en este móvil; esas cuentas no existen en el servidor. Al cambiar de modo tendrás que entrar de nuevo.</p></div>
  </div></div>`);loadV11SettingsSoon()}
-async function saveProfile(){try{const r=await api('updateProfile',{name:$('#sname').value,status:$('#sstatus').value,city:$('#scity').value,country:$('#scountry').value,bio:$('#sbio').value,photo:pendingProfilePhoto});me=r.me;pendingProfilePhoto='';profile(me.id)}catch(e){alert(e)}}
+function editProfile(){view='editarperfil';pendingProfilePhoto='';pendingCoverPhoto='';removeProfilePhoto=false;removeCoverPhoto=false;
+ shell(`<div class="cols">${side()}<div><div class="card"><h2>✏️ Editar perfil</h2>
+ <div class="editprev"><div class="profilecover" id="editCover">${me.cover?`<img src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div>
+ <div class="profilehead">${me.photo?`<img id="editAva" class="profileava" src="${thumbUrl(me.photo,360)}" alt="Foto de perfil">`:`<div id="editAva" class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(me.name)}</h1></div></div></div>
+ <h3>Foto de perfil</h3><div class="editrow">
+ <label class="btn2">📷 Galería<input type="file" accept="image/*" hidden onchange="pickProfileImage(this,'profile')"></label>
+ <label class="btn2">📸 Cámara<input type="file" accept="image/*" capture="user" hidden onchange="pickProfileImage(this,'profile')"></label>
+ <button class="btn2 danger" onclick="clearPendingPhoto('profile')">Quitar foto</button></div>
+ <h3>Foto de portada</h3><div class="editrow">
+ <label class="btn2">🖼️ Galería<input type="file" accept="image/*" hidden onchange="pickProfileImage(this,'cover')"></label>
+ <label class="btn2">📸 Cámara<input type="file" accept="image/*" capture="environment" hidden onchange="pickProfileImage(this,'cover')"></label>
+ <button class="btn2 danger" onclick="clearPendingPhoto('cover')">Quitar portada</button></div>
+ <p class="savingnote" id="editNote"></p>
+ <label>Nombre</label><input id="sname" maxlength="80" value="${esc(me.name)}">
+ <label>Estado</label><input id="sstatus" maxlength="160" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">
+ <label>Ciudad</label><input id="scity" maxlength="80" value="${esc(me.city||'')}">
+ <label>País</label><select id="scountry">${countryOpts(me.country||'ES')}</select>
+ <label>Sobre ti</label><textarea id="sbio" rows="3" maxlength="500" placeholder="Cuenta algo de ti…">${esc(me.bio||'')}</textarea>
+ <button class="btn" id="saveProfileBtn" style="width:100%;min-height:56px;margin-top:10px" onclick="saveProfile()">Guardar cambios</button>
+ <div class="editrow"><label class="btn2">📷 Añadir fotos a mi galería<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this)"></label><button class="btn2" onclick="albums(${me.id})">🖼️ Ver mis fotos y álbumes</button></div>
+ <p class="savingnote" id="uploadNote"></p>
+ </div></div></div>`)}
+async function saveProfile(){const btn=$('#saveProfileBtn'),note=$('#editNote');const name=$('#sname').value.trim();
+ if(!name){alert('Pon tu nombre para guardar el perfil.');return}
+ if(btn){btn.disabled=true;btn.textContent='Guardando…'}if(note)note.textContent='☁️ Guardando tu perfil en la nube…';
+ try{const r=await api('updateProfile',{name,status:$('#sstatus').value,city:$('#scity').value,country:$('#scountry').value,bio:$('#sbio').value,photo:pendingProfilePhoto,cover:pendingCoverPhoto,removePhoto:removeProfilePhoto,removeCover:removeCoverPhoto});
+  me=r.me;pendingProfilePhoto='';pendingCoverPhoto='';removeProfilePhoto=false;removeCoverPhoto=false;cacheAvatar(me.id,me.photo);saveMeCache();
+  alert('Perfil guardado ✔ Ya se ve tu foto nueva en la cabecera, el tablón, historias y chat.');profile(me.id)}
+ catch(e){if(btn){btn.disabled=false;btn.textContent='Guardar cambios'}if(note)note.textContent='';alert('No se pudo guardar el perfil: '+e)}}
 async function changePass(){try{await api('changePass',{old:$('#oldp').value,new:$('#newp').value});alert('Contraseña cambiada')}catch(e){alert(e)}}
 function saveMode2(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||DEFAULT_SERVER;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);logout()}
 (async()=>{try{if(location.protocol=='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(e){}
  const _screen=new URLSearchParams(location.search).get('screen');if(_screen)localStorage.setItem('onda_pending_screen',_screen);
+ const _dm=new URLSearchParams(location.search).get('dm');if(_dm)localStorage.setItem('onda_pending_dm',_dm);
  if(mode!='online'){if(localStorage.getItem('forti_local_me')){try{me=(await api('me')).me;go('inicio');return}catch(e){}}login('','login');return}
  if(!token){login('','login');return}
  const _cm=loadMeCache();const _ps=localStorage.getItem('onda_pending_screen');localStorage.removeItem('onda_pending_screen');
- if(_cm&&_cm.id){me=_cm;go(_ps||'inicio');api('me').then(r=>{me=r.me;saveMeCache();nativeSession()}).catch(e=>{if(String(e).startsWith('AUTH_REQUIRED')){clearSessionLocal();login('Tu sesión había caducado. Inicia sesión otra vez.','login')}});return}
+ if(_cm&&_cm.id){me=_cm;setTimeout(()=>{if(!localStorage.getItem('onda_onboarded')){localStorage.setItem('onda_onboarded','1');
+   setTimeout(()=>showOverlay(`<div class="ttl">¡Hola! Soy Monstruito 👁️</div><p class="sub">1️⃣ Publica fotos e historias en Inicio.<br>2️⃣ Habla en Chats: tus mensajes se guardan en la nube.<br>3️⃣ Juega al Póker o a Monstruito Cartas en Juegos.<br>4️⃣ Cambia tu foto en Perfil &gt; Editar perfil.</p><div class="callbtns"><button class="btn" onclick="closeOverlay()">¡Vamos!</button></div>`),600)}
+  const _pdm=localStorage.getItem('onda_pending_dm');localStorage.removeItem('onda_pending_dm');
+  if(_pdm&&+_pdm)conversation(+_pdm,'');else go(_ps||'inicio')},0);setTimeout(()=>{if(me&&!document.getElementById('app').innerHTML)go('inicio')},2500);api('me').then(r=>{me=r.me;saveMeCache();nativeSession()}).catch(e=>{if(String(e).startsWith('AUTH_REQUIRED')){clearSessionLocal();login('Tu sesión había caducado. Inicia sesión otra vez.','login')}});return}
  login('Comprobando tu sesión guardada… también puedes entrar aquí.','login');
  try{const r=await api('me');if(view=='login'&&token){me=r.me;saveMeCache();nativeSession();go(_ps||'inicio')}}
  catch(e){if(String(e).startsWith('AUTH_REQUIRED')){clearSessionLocal();login('Tu sesión había caducado. Inicia sesión otra vez.','login')}else if(view=='login')login('No se pudo comprobar la sesión guardada. Revisa tu conexión o inicia sesión.','login')}
 })();
-if(mode=='online')fetch(server.replace(/\/$/,'')+'/health').then(r=>{if(r.ok)serverAwakeUntil=Date.now()+5*60*1000}).catch(()=>{});
+if(mode=='online')fetch(server.replace(/\/$/,'')+'/health').then(r=>r.json()).then(j=>{
+ if(j&&j.ok){serverAwakeUntil=Date.now()+5*60*1000;
+  if(j.version&&j.version>26&&!localStorage.getItem('onda_version_notice_'+j.version)){
+   localStorage.setItem('onda_version_notice_'+j.version,'1');
+   setTimeout(()=>alert('Hay una versión nueva de Monstruito (v'+j.version+'). Pide la APK nueva para actualizar.'),1500)}}}).catch(()=>{});
 function toggleBigText(){document.body.classList.toggle('bigtext');localStorage.setItem('onda_bigtext',document.body.classList.contains('bigtext')?'1':'');settings()}
 function cycleTheme(){const cur=localStorage.getItem('onda_theme')||'';const next=cur==''?'theme-turquesa':cur=='theme-turquesa'?'theme-rosa':cur=='theme-rosa'?'theme-naranja':'';
  document.body.classList.remove('theme-turquesa','theme-rosa','theme-naranja');if(next)document.body.classList.add(next);
@@ -2752,6 +3143,21 @@ if(localStorage.getItem('onda_bigtext'))document.body.classList.add('bigtext');
  addEventListener('touchcancel',()=>{ind.classList.remove('show');startY=null;pulling=false},{passive:true})})();
 function suggestCard(u){const ph=thumbUrl(u.photo||'',360);return`<div class="suggestcard">${ph?`<img class="sugphoto" loading="lazy" decoding="async" src="${ph}" onclick="profile(${u.id})">`:`<div class="sugphoto" onclick="profile(${u.id})">${esc((u.name||'?')[0].toUpperCase())}</div>`}<b>${esc(u.name)}</b><div class="muted">${esc(u.city||'')}${u.city?' · ':''}${countryLabel(u.country||'ES')}</div><button class="addbtn ${u.following?'following':''}" data-following="${u.following?1:0}" onclick="followSuggestion(this,${u.id})">${u.following?'✓ Siguiendo':'👤＋ Añadir'}</button></div>`}
 async function followSuggestion(btn,uid){try{btn.disabled=true;await api('follow',{uid});const now=btn.dataset.following!='1';btn.dataset.following=now?1:0;btn.classList.toggle('following',now);btn.textContent=now?'✓ Siguiendo':'👤＋ Añadir'}catch(e){alert(e)}finally{btn.disabled=false}}
+async function loadHomeSections(){if(mode!='online')return;
+ try{const m=await api('memories');const el=document.getElementById('memoriesBox');
+  if(el&&(m.memories.length||m.week.posts||m.week.messages))el.innerHTML=`<div class="card homesec"><h3>🕰️ Tu semana en Monstruito</h3>
+   <p class="muted">${m.week.posts} publicaciones · ${m.week.messages} mensajes · ${m.week.photos} fotos esta semana.</p>
+   ${m.memories.map(x=>`<p>📅 Hace un año: ${esc((x.text||'Una publicación tuya').slice(0,120))}</p>`).join('')}</div>`;
+ }catch(e){}
+ try{const r=await api('people',{q:'',limit:30});const now=Date.now();
+  const online=(r.people||[]).filter(u=>u.id!=me.id&&(u.online||(u.last_seen&&now-u.last_seen<5*60*1000)));
+  const el=document.getElementById('onlineBox');
+  if(el)el.innerHTML=online.length?`<div class="card homesec"><h3>🟢 Amigos en línea (${online.length})</h3><div class="onlinerow">${online.map(u=>`<button class="onlineperson" onclick="profile(${u.id})"><span class="avaWrap">${avatar(u)}<span class="dot"></span></span><b>${esc((u.name||'').split(' ')[0])}</b></button>`).join('')}</div><button class="btn2" onclick="go('gente')">Ver todos ›</button></div>`
+   :`<div class="card homesec"><h3>🟢 Amigos en línea (0)</h3><p class="muted">Ahora mismo no hay nadie conectado. Cuando entre tu gente aparecerá aquí.</p></div>`;
+ }catch(e){}
+ try{const g=await api('groups',{q:''});const list=(g.groups||[]).slice(0,4);const el=document.getElementById('groupsBox');
+  if(el)el.innerHTML=`<div class="card homesec"><h3>👥 Grupos</h3>${list.length?list.map(x=>`<div class="grouprow"><span class="gic">${x.photo?`<img src="${thumbUrl(x.photo,96)}" alt="">`:'👥'}</span><div style="flex:1;min-width:0"><b>${esc(x.name||'Grupo')}</b><span>${x.members??''} miembros</span></div><button class="btn2" onclick="go('grupos')">Ver</button></div>`).join(''):'<p class="muted">Todavía no hay grupos. Crea el primero para tu gente.</p>'}<button class="btn2" style="margin-top:8px" onclick="go('grupos')">${list.length?'Ver más ›':'Crear un grupo'}</button></div>`;
+ }catch(e){}}
 async function loadSuggestions(){const el=document.getElementById('suggestBox');if(!el||mode!='online')return;
  try{const r=await api('people',{q:'',limit:8});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
   if(!list.length){el.innerHTML='';return}
