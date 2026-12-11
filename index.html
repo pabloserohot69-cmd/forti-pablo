@@ -1062,22 +1062,40 @@ async function wakeServer(silent){
  if(!silent)hideConnecting();
  throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
+const SAFE_RETRY=new Set(['login','me','feed','profilePosts','chatHistory','chatRooms','messages','conversations','notifications','stories','comments','people','profile','photos','albums','groups','groupPosts','events','polls','saved','searchAll','leaderboards','badges','exportData','backupInfo','getPrivacy','getNotifPrefs','myInvites','myReports','myTickets','moderationList','chatBlocked','inviteInfo','pushStatus','gameList','zombieList','pokerList','pokerBalance','liveList','typing']);
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
  if(!navigator.onLine)throw'Sin conexión a Internet';
  const silent=(a=='chatHistory'||a=='messages'||a=='notifications'||a=='gameState'||a=='gameMove'||a=='pokerState'||a=='callPoll'||a=='livePoll'||a=='liveState'||a=='stories'||a=='typing'||a=='msgReact'||a=='reportUser');
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  await wakeServer(silent);
- let lastErr=null;
+ // v16: si Neon cierra el SSL de una conexión ociosa, el servidor responde
+ // 503 {retry:true} en español y aquí se reintenta solo (login incluido),
+ // sin mostrar nunca el error técnico. Las escrituras no se reintentan a
+ // ciegas ante un corte de red, para no duplicar publicaciones/mensajes.
  for(let i=0;i<3;i++){
    try{
-     if(!silent&&i>0)showConnecting('Conectando con el servidor, puede tardar hasta un minuto la primera vez');
      const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:30000);
-     const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;if(!silent)hideConnecting();if(!r.ok)throw j.error||'Error del servidor';return j;
-   }catch(e){lastErr=e;if(typeof e=='string'&&e!='Error del servidor'){if(!silent)hideConnecting();throw e}serverAwakeUntil=0;if(i<2){await sleep(3000);await wakeServer(silent)}}
+     const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;
+     if(r.ok){if(!silent)hideConnecting();return j}
+     if((r.status==503&&j.retry)&&i<2){
+       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
+       await sleep(800*(i+1));continue;
+     }
+     if(!silent)hideConnecting();
+     throw j.error||'Error del servidor';
+   }catch(e){
+     if(typeof e=='string'){if(!silent)hideConnecting();throw e}
+     // Corte de red/timeout: reintento solo en acciones seguras.
+     serverAwakeUntil=0;
+     if(SAFE_RETRY.has(a)&&i<2){
+       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
+       await sleep(1000*(i+1));await wakeServer(silent);continue;
+     }
+     if(!silent)hideConnecting();
+     throw SAFE_RETRY.has(a)?'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.':'Conexión interrumpida. Revisa si se guardó antes de repetirlo.';
+   }
  }
- if(!silent)hideConnecting();
- throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
 function avatar(u,cls='avatar'){const ph=u?fillAvatar(u.id,u.photo):'';return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#4c1d95;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
 function logoHtml(){return `${mascotImg()}Monstruito<span class="dot">.</span>`}

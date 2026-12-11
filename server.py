@@ -8,7 +8,7 @@
 # sin S3 se guardan como data URI base64 en la DB, como en v6. Las fotos antiguas
 # base64 se siguen viendo en ambos modos. Claves S3 solo en variables de entorno
 # del servidor (Render Environment), nunca en GitHub ni en la APK.
-import os, json, sqlite3, hashlib, hmac, secrets, base64, time, math, random, threading, re, io, gzip
+import os, json, sqlite3, traceback, hashlib, hmac, secrets, base64, time, math, random, threading, re, io, gzip
 import urllib.request, urllib.error
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -715,38 +715,115 @@ class _Cur:
  def __iter__(self): return iter(self.fetchall())
 _ID_TABLES={"users","posts","albums","photos","comments","msgs","notifs","chat_msgs","chat_reports","stories","onda_groups","user_reports"}
 _PG_POOL=None
+_PG_POOL_LOCK=threading.Lock()
+class DbConnError(Exception):
+ # Conexión a Neon caída/cerrada (SSL). Nunca se muestra tal cual al usuario:
+ # do_POST lo traduce a español y marca reintentable si la acción es segura.
+ pass
+_CONN_ERR_MSGS=("ssl connection has been closed","consuming input failed",
+ "server closed the connection","connection is closed","connection already closed",
+ "connection reset","broken pipe","terminating connection","connection timed out",
+ "could not connect","connection refused","eof detected","the connection is lost",
+ "connection not open","no connection to the server")
+def _is_conn_error(e):
+ if isinstance(e,DbConnError): return True
+ if type(e).__name__ in ("OperationalError","InterfaceError"): return True
+ m=str(e).lower()
+ return any(x in m for x in _CONN_ERR_MSGS)
+# Acciones que se pueden reintentar enteras sin duplicar nada: lecturas y
+# login (crear otro token es inocuo). El resto no se reintenta a ciegas.
+SAFE_RETRY_ACTIONS={"login","me","feed","profilePosts","chatHistory","chatRooms",
+ "messages","conversations","notifications","stories","comments","people",
+ "profile","photos","albums","groups","groupPosts","events","polls","saved",
+ "searchAll","leaderboards","badges","exportData","backupInfo","getPrivacy",
+ "getNotifPrefs","myInvites","myReports","myTickets","moderationList",
+ "chatBlocked","inviteInfo","pushStatus","gameList","zombieList","pokerList",
+ "pokerBalance","liveList","typing"}
+def _pg_pool():
+ global _PG_POOL
+ if _PG_POOL is None:
+  with _PG_POOL_LOCK:
+   if _PG_POOL is None:
+    from psycopg_pool import ConnectionPool
+    # v16: Neon suspende tras ~5 min y cierra el SSL de conexiones ociosas
+    # del pool -> "consuming input failed: SSL connection has been closed".
+    # check valida cada conexión al sacarla (SELECT 1, descarta muertas),
+    # max_idle/max_lifetime cortos renuevan antes de que Neon las cierre,
+    # keepalives TCP y timeouts acotados para no colgar la petición.
+    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,
+     kwargs={"row_factory":dict_row,"connect_timeout":10,
+      "keepalives":1,"keepalives_idle":30,"keepalives_interval":10,
+      "keepalives_count":3,"options":"-c statement_timeout=20000"},
+     check=ConnectionPool.check_connection,
+     max_idle=60,max_lifetime=240,timeout=15,reconnect_timeout=30,open=True)
+ return _PG_POOL
 class _Pg:
  # Adaptador mínimo: el resto del código usa SQL estilo SQLite con ? y lastrowid.
  def __init__(self):
-  # v9: pool de conexiones a Neon (antes: conexión nueva por petición = lento)
-  global _PG_POOL
-  self._pool=None
+  self._pool=None; self._dirty=False; self._c=None
+  self._checkout()
+ def _checkout(self):
   try:
-   if _PG_POOL is None:
-    from psycopg_pool import ConnectionPool
-    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=2,max_size=10,kwargs={"row_factory":dict_row,"connect_timeout":15},open=True)
-   self._pool=_PG_POOL; self._c=_PG_POOL.getconn()
-  except Exception:
-   self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=15)
- def execute(self,sql,params=()):
-  q=sql.replace("?","%s").replace(" LIKE "," ILIKE ")
-  if q.lstrip().upper().startswith("INSERT OR IGNORE"):
-   q=re.sub(r"(?i)INSERT OR IGNORE","INSERT",q,count=1).rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
+   self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=15)
+   if getattr(self._c,"closed",0) or getattr(self._c,"broken",False):
+    self._discard(); self._c=self._pool.getconn(timeout=15)
+  except Exception as e:
+   if _is_conn_error(e): raise DbConnError(str(e))
+   # Sin pool (p. ej. falta psycopg_pool): conexión directa, como antes.
+   try: self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=10)
+   except Exception as e2: raise DbConnError(str(e2))
+ def _discard(self):
+  # Devuelve la conexión muerta al pool marcada para cerrar: no se reutiliza.
+  c,self._c=self._c,None
+  if c is None: return
+  try:
+   if self._pool is not None: self._pool.putconn(c,close=True)
+   else: c.close()
+  except Exception: pass
+ def _run(self,q,params):
   m=re.match(r"(?is)\s*INSERT INTO (\w+)",q); lastrowid=None
   if m and m.group(1).lower() in _ID_TABLES and "RETURNING" not in q.upper():
    q=q.rstrip().rstrip(";")+" RETURNING id"
    cur=self._c.execute(q,params); row=cur.fetchone(); lastrowid=row["id"] if row else None
    return _Cur(cur,lastrowid)
   return _Cur(self._c.execute(q,params))
+ def execute(self,sql,params=()):
+  q=sql.replace("?","%s").replace(" LIKE "," ILIKE ")
+  if q.lstrip().upper().startswith("INSERT OR IGNORE"):
+   q=re.sub(r"(?i)INSERT OR IGNORE","INSERT",q,count=1).rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
+  write=bool(re.match(r"(?is)\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)",q))
+  for intento in (1,2,3):
+   try:
+    r=self._run(q,params)
+    if write: self._dirty=True
+    return r
+   except Exception as e:
+    if not _is_conn_error(e): raise
+    # Conexión muerta: la transacción sin confirmar se pierde en Neon.
+    # Solo se reintenta la consulta si aún no hubo escrituras en esta
+    # petición (login/lecturas: el caso de la captura); si las hubo, se
+    # aborta limpio y do_POST decide reintento entero si es seguro.
+    self._discard()
+    if self._dirty or intento==3: raise DbConnError(str(e))
+    time.sleep(0.3*intento); self._checkout()
  def executescript(self,script):
   for stmt in script.split(";"):
-   if stmt.strip(): self._c.execute(stmt)
- def commit(self): self._c.commit()
+   if stmt.strip(): self.execute(stmt)
+ def commit(self):
+  try: self._c.commit(); self._dirty=False
+  except Exception as e:
+   if _is_conn_error(e): self._discard(); raise DbConnError(str(e))
+   raise
  def close(self):
+  if self._c is None: return
   try: self._c.rollback()
+  except Exception:
+   self._discard(); return
+  c,self._c=self._c,None
+  try:
+   if self._pool is not None: self._pool.putconn(c)
+   else: c.close()
   except Exception: pass
-  if self._pool is not None: self._pool.putconn(self._c)
-  else: self._c.close()
 def db():
  if USE_PG: return _Pg()
  c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
@@ -1183,8 +1260,8 @@ class H(BaseHTTPRequestHandler):
    if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
-   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v15').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":15,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v16').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":16,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1243,6 +1320,7 @@ class H(BaseHTTPRequestHandler):
    self.send_header("Content-Length",str(len(chunk))); self.end_headers(); self.wfile.write(chunk)
   else: self.sendj({"error":"No encontrado"},404)
  def do_POST(self):
+  a=""; c=None
   try:
    n=int(self.headers.get("Content-Length",0))
    if n>3500000: return self.sendj({"error":"Archivo demasiado grande: vídeo o adjunto máximo unos 2,4 MB"},413)
@@ -2221,7 +2299,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":15,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":16,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2442,11 +2520,26 @@ class H(BaseHTTPRequestHandler):
    for _st in pending_deletes: delete_stored_photo(_st)
    self.sendj(out,known=known)
   except Exception as e:
-   try: c.close()
+   try:
+    if c is not None: c.close()
    except Exception: pass
-   self.sendj({"error":str(e)},400)
+   if _is_conn_error(e):
+    # v16: jamás el error técnico en inglés. Si la acción es segura, el
+    # cliente reintenta solo (login incluido); si no, mensaje en español.
+    print("DB conexión caída en",a,":",e,flush=True)
+    self.sendj({"error":"Conexión interrumpida, reintentando…",
+     "retry":a in SAFE_RETRY_ACTIONS},503)
+   elif isinstance(e,ValueError):
+    self.sendj({"error":str(e)},400)
+   else:
+    traceback.print_exc()
+    self.sendj({"error":"Algo ha fallado en el servidor. Inténtalo otra vez."},500)
 if __name__=="__main__":
- init(); threading.Thread(target=push_worker,daemon=True).start()
+ for _i in range(6):
+  try: init(); break
+  except Exception as _e:
+   if _i==5: raise
+   print("init reintento",_i+1,_e,flush=True); time.sleep(2*(_i+1)); threading.Thread(target=push_worker,daemon=True).start()
  port=int(os.environ.get("PORT","8765")); print("Monstruito en",port,flush=True)
  class _Srv(ThreadingHTTPServer):
   daemon_threads=True; request_queue_size=128; allow_reuse_address=True
