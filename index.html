@@ -743,7 +743,7 @@ async function loadNotifPrefs(){const el=$('#notifPrefsBox');if(!el)return;try{c
 async function saveNotifPrefs(){const prefs={};['messages','comments','reactions','friends','groups','calls','live','games'].forEach(k=>prefs[k]=!!($('#np-'+k)&&$('#np-'+k).checked));
  try{await api('setNotifPrefs',{prefs});alert('Avisos guardados ✔')}catch(e){alert(e)}}
 async function exportMyData(){try{const r=await api('exportData');const blob=new Blob([JSON.stringify(r.data,null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mis-datos-monstruito.json';a.click();
+ if(window.MonstruitoNative&&MonstruitoNative.saveTextFile){MonstruitoNative.saveTextFile('mis-datos-monstruito.json',JSON.stringify(r.data,null,2))}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mis-datos-monstruito.json';a.click()}
  alert('Datos descargados ✔ Guárdalos en un sitio seguro.')}catch(e){alert(e)}}
 async function deleteMyAccount(){const pass=prompt('Borrar tu cuenta y tus datos para siempre. Escribe tu contraseña:');if(pass===null)return;
  const confirmTxt=prompt('Escribe BORRAR para confirmar:');if(confirmTxt===null)return;

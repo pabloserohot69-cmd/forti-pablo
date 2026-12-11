@@ -713,7 +713,7 @@ class _Cur:
   r=self._cur.fetchone(); return _Row(r) if r is not None else None
  def fetchall(self): return [_Row(r) for r in self._cur.fetchall()]
  def __iter__(self): return iter(self.fetchall())
-_ID_TABLES={"users","posts","albums","photos","comments","msgs","notifs","chat_msgs","chat_reports","stories","onda_groups","user_reports"}
+_ID_TABLES={"users","posts","albums","photos","comments","msgs","notifs","chat_msgs","chat_reports","stories","onda_groups","user_reports","polls","onda_events","support_tickets","push_outbox"}
 _PG_POOL=None
 _PG_POOL_LOCK=threading.Lock()
 class DbConnError(Exception):
@@ -1107,7 +1107,9 @@ def media_refs(c,stored):
  return total
 def user_row(c,r):
  if not r: return None
- d=dict(r); d.pop('salt',None); d.pop('hash',None); return d
+ d=dict(r)
+ for _k in ('salt','hash','recovery_hash','verify_code_hash','verify_expires'): d.pop(_k,None)
+ return d
 NOTIF_TYPES=("messages","comments","reactions","friends","groups","calls","live","games")
 def notif_prefs_of(c,uid):
  try:
@@ -1260,15 +1262,15 @@ class H(BaseHTTPRequestHandler):
    if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
-   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v16').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":16,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v17').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":17,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
    from urllib.parse import parse_qs
    if p=="/qr":
-    code=(parse_qs(urlparse(self.path).query).get("code",[""])[0] or "").strip().upper()[:16]
-    if not re.fullmatch(r"[A-Z0-9-]{4,16}",code or ""): return self.sendj({"error":"Código no válido"},400)
+    code=(parse_qs(urlparse(self.path).query).get("code",[""])[0] or "").strip().upper()[:32]
+    if not re.fullmatch(r"[A-Z0-9-]{4,32}",code or ""): return self.sendj({"error":"Código no válido"},400)
     if not segno: return self.sendj({"error":"QR no disponible en este servidor"},503)
     url=self.public_base()+"/invite/"+code
     buf=io.BytesIO(); segno.make(url,error="m").save(buf,kind="svg",scale=6,border=2,dark="#2a1060",light="#ffffff")
@@ -1606,7 +1608,7 @@ class H(BaseHTTPRequestHandler):
      (SELECT attach_kind FROM msgs WHERE (frm=? AND tou=u.id) OR (frm=u.id AND tou=?) ORDER BY id DESC LIMIT 1) last_kind,
      (SELECT ts FROM msgs WHERE (frm=? AND tou=u.id) OR (frm=u.id AND tou=?) ORDER BY id DESC LIMIT 1) last_ts,
      (SELECT COUNT(*) FROM msgs WHERE frm=u.id AND tou=? AND read=0) unread
-     FROM users u WHERE u.id<>? ORDER BY COALESCE(last_ts,0) DESC, u.name LIMIT 100""",(me,me,me,me,me,me,me,me)).fetchall()
+     FROM users u WHERE u.id<>? ORDER BY last_ts DESC NULLS LAST, u.name LIMIT 100""",(me,me,me,me,me,me,me,me)).fetchall()
     out={"people":[]}
     for r in rows:
      x=add_online({k:r[k] for k in ("id","name","photo","country","last_seen")})
@@ -1644,12 +1646,12 @@ class H(BaseHTTPRequestHandler):
    elif a=="notifications":
     need()
     if d.get("light"):
-     latest=c.execute("SELECT n.id,n.text,n.ts,u.name,(SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0),(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0) FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY n.id DESC LIMIT 1",(me,me,me)).fetchone()
+     latest=c.execute("SELECT n.id,n.text,n.ts,u.name,(SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0) AS unread,(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0) AS unread_msgs FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY n.id DESC LIMIT 1",(me,me,me)).fetchone()
      if latest:
       out={"unread":latest[4],"unreadMsgs":latest[5],
            "latest":{"id":latest[0],"text":latest[1],"ts":latest[2],"uname":latest[3]}}
      else:
-      r=c.execute("SELECT (SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0),(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0)",(me,me)).fetchone()
+      r=c.execute("SELECT (SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0) AS unread,(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0) AS unread_msgs",(me,me)).fetchone()
       out={"unread":r[0],"unreadMsgs":r[1],"latest":None}
     else:
      rows=c.execute("SELECT n.*,u.name uname,u.photo uphoto FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY ts DESC LIMIT 50",(me,)).fetchall()
@@ -1847,7 +1849,7 @@ class H(BaseHTTPRequestHandler):
         zid=str(d.get("zombie","")); z=next((x for x in r["zombies"] if x["id"]==zid),None)
         if not z: raise ValueError("Ese zombi ya no está")
         dist=((z["x"]-pl["x"])**2+(z["y"]-pl["y"])**2)**.5
-        if dist>520: raise ValueError("Zombi demasiado lejos")
+        if dist>900: raise ValueError("Zombi demasiado lejos")
         z["hp"]-=34; pl["dir"]=math.atan2(z["y"]-pl["y"],z["x"]-pl["x"])
         if z["hp"]<=0:
          r["zombies"].remove(z); pl["kills"]+=1; pts=50 if z["kind"]=="bruto" else 20
@@ -2245,7 +2247,7 @@ class H(BaseHTTPRequestHandler):
      c.execute("DELETE FROM tokens WHERE uid=?",(r[0],))
      out={"ok":True,"recoveryCode":recovery}
     elif a=="inviteInfo":
-     code=str(d.get("code","")).strip().upper()[:16]
+     code=str(d.get("code","")).strip().upper()[:32]
      inv=c.execute("SELECT i.code,i.uid,i.kind,i.target,i.uses,i.max_uses,i.expires,u.name,u.photo FROM invites i JOIN users u ON u.id=i.uid WHERE i.code=?",(code,)).fetchone()
      if not inv: raise ValueError("Invitación no encontrada")
      if inv[6] and inv[6]<=int(time.time()*1000): raise ValueError("Esta invitación ha caducado")
@@ -2299,7 +2301,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":16,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":17,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2410,7 +2412,7 @@ class H(BaseHTTPRequestHandler):
       r=c.execute("SELECT options FROM polls WHERE id=?",(pid,)).fetchone()
       if not r: raise ValueError("Encuesta no encontrada")
       if not (0<=choice<len(json.loads(r[0]))): raise ValueError("Opción no válida")
-      c.execute("INSERT OR REPLACE INTO poll_votes(poll,uid,choice,ts) VALUES(?,?,?,?)",(pid,me,choice,int(time.time()*1000)))
+      c.execute("INSERT INTO poll_votes(poll,uid,choice,ts) VALUES(?,?,?,?) ON CONFLICT(poll,uid) DO UPDATE SET choice=EXCLUDED.choice,ts=EXCLUDED.ts",(pid,me,choice,int(time.time()*1000)))
       out={"ok":True}
      elif a=="createEvent":
       title=clean_text(d.get("title",""),120,required=True,label="un título")
@@ -2432,7 +2434,7 @@ class H(BaseHTTPRequestHandler):
       eid=int_id(d.get("event")); status=str(d.get("status","going"))
       if status not in ("going","maybe","no"): raise ValueError("Respuesta no válida")
       if not c.execute("SELECT 1 FROM onda_events WHERE id=?",(eid,)).fetchone(): raise ValueError("Quedada no encontrada")
-      c.execute("INSERT OR REPLACE INTO event_rsvp(event,uid,status,ts) VALUES(?,?,?,?)",(eid,me,status,int(time.time()*1000)))
+      c.execute("INSERT INTO event_rsvp(event,uid,status,ts) VALUES(?,?,?,?) ON CONFLICT(event,uid) DO UPDATE SET status=EXCLUDED.status,ts=EXCLUDED.ts",(eid,me,status,int(time.time()*1000)))
       out={"ok":True,"status":status}
      elif a=="createTicket":
       subject=clean_text(d.get("subject",""),120,required=True,label="un asunto"); body=clean_text(d.get("body",""),2000,required=True,label="tu mensaje")
@@ -2447,7 +2449,7 @@ class H(BaseHTTPRequestHandler):
      elif a=="leaderboards":
       zombie=[{"uid":r[0],"name":r[1],"photo":r[2],"bestWave":r[3],"bestScore":r[4]} for r in c.execute("SELECT z.uid,u.name,u.photo,z.best_wave,z.best_score FROM zombie_records z JOIN users u ON u.id=z.uid ORDER BY z.best_score DESC LIMIT 20").fetchall()]
       poker=[{"uid":r[0],"name":r[1],"photo":r[2],"chips":r[3]} for r in c.execute("SELECT p.uid,u.name,u.photo,p.chips FROM poker_chips p JOIN users u ON u.id=p.uid ORDER BY p.chips DESC LIMIT 20").fetchall()]
-      social=[{"uid":r[0],"name":r[1],"photo":r[2],"followers":r[3],"posts":r[4]} for r in c.execute("SELECT u.id,u.name,u.photo,(SELECT COUNT(*) FROM follows f WHERE f.b=u.id),(SELECT COUNT(*) FROM posts p WHERE p.uid=u.id) FROM users u ORDER BY 4 DESC,5 DESC LIMIT 20").fetchall()]
+      social=[{"uid":r[0],"name":r[1],"photo":r[2],"followers":r[3],"posts":r[4]} for r in c.execute("SELECT u.id,u.name,u.photo,(SELECT COUNT(*) FROM follows f WHERE f.b=u.id) AS followers,(SELECT COUNT(*) FROM posts p WHERE p.uid=u.id) AS nposts FROM users u ORDER BY 4 DESC,5 DESC LIMIT 20").fetchall()]
       out={"zombie":zombie,"poker":poker,"social":social}
      elif a=="badges":
       uid=int(d.get("uid") or me)
@@ -2519,6 +2521,8 @@ class H(BaseHTTPRequestHandler):
    for _k in pending_events: bump_event(_k)
    for _st in pending_deletes: delete_stored_photo(_st)
    self.sendj(out,known=known)
+  except (BrokenPipeError,ConnectionResetError):
+   return  # el móvil cortó la petición (sondeo largo); nada que responder
   except Exception as e:
    try:
     if c is not None: c.close()
@@ -2539,7 +2543,8 @@ if __name__=="__main__":
   try: init(); break
   except Exception as _e:
    if _i==5: raise
-   print("init reintento",_i+1,_e,flush=True); time.sleep(2*(_i+1)); threading.Thread(target=push_worker,daemon=True).start()
+   print("init reintento",_i+1,_e,flush=True); time.sleep(2*(_i+1))
+ threading.Thread(target=push_worker,daemon=True).start()
  port=int(os.environ.get("PORT","8765")); print("Monstruito en",port,flush=True)
  class _Srv(ThreadingHTTPServer):
   daemon_threads=True; request_queue_size=128; allow_reuse_address=True

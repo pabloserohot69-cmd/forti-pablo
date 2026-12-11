@@ -1,4 +1,4 @@
-# Monstruito v16
+# Monstruito v17
 
 Servidor Monstruito (antes Onda/Forti, nombre interno heredado en URL/paquete): vídeos, historias, grupos, llamadas, directos, voz y adjuntos. Ver `../README-ONDA-V10.md`. Despliegue: subir los 7 archivos (incluye monstruito.webp) de esta carpeta a la raíz del repo y Manual Deploy en Render; verificar `/health` version 15, service monstruito, mascot true.
 
