@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Monstruito — tu gente, tus momentos</title><meta name="theme-color" content="#6d28d9"><link rel="preconnect" href="https://forti-pablo.onrender.com"><link rel="dns-prefetch" href="https://forti-pablo.onrender.com"><link rel="icon" href="monstruito.webp"><style>
+<title>Monstruito — tu gente, tus momentos</title><meta name="theme-color" content="#070812"><link rel="preconnect" href="https://forti-pablo.onrender.com"><link rel="dns-prefetch" href="https://forti-pablo.onrender.com"><link rel="icon" href="monstruito.webp"><style>
 *{box-sizing:border-box}body{margin:0;font-family:Verdana,Geneva,sans-serif;background:#dbe7f3;color:#222;font-size:14px}
 a{color:#0b4f8a;text-decoration:none;cursor:pointer}a:hover{text-decoration:underline}
 .top{background:linear-gradient(#2f7fc4,#125a96);color:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #0004}
@@ -536,6 +536,162 @@ body.dark .liveperson{background:#2e2150}.liveperson button{border:0;background:
 .postimg,.photoimg,.grid img,.story .ring img{background:#e7e4f2}
 @media(max-width:560px){.card{content-visibility:auto;contain-intrinsic-size:auto 240px}}
 .authtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.authtabs button{padding:13px;border-radius:999px;border:1px solid #ddd;background:#fff;font-weight:800}.authtabs button.on{background:#6d28d9;color:#fff}.authcard{max-width:560px;margin:14px auto}.authcard input,.authcard select{width:100%;box-sizing:border-box;padding:14px;margin:6px 0}.authcard .btn{width:100%;padding:14px}.authlink{display:block;text-align:center;padding:12px;font-weight:700;cursor:pointer}@media(max-width:720px){.loginhero .hero{display:none}.wrap{padding-top:8px}}
+
+/* ===== Monstruito v25: oscuro premium (referencias Pablo, identidad propia) ===== */
+:root{--navh:78px;--vio:#7c3aed;--vio2:#8b5cf6;--blue2:#2f7bff;--turq:#19c2b8}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#070812;color:#f7f7fb;font-size:16px;line-height:1.45}
+body.dark{--bg:#070812;--card:#171923;--card2:#1e212e;--ink:#f7f7fb;--mut:#a7adbd;--line:rgba(255,255,255,.09);--bubble:#222635;--mine:#123f3a;--glass:#10121d;background:radial-gradient(900px 480px at 85% -120px,rgba(124,58,237,.28),transparent 60%),radial-gradient(700px 420px at -10% 0,rgba(37,99,235,.16),transparent 55%),#070812;color:var(--ink)}
+body:not(.dark){--bg:#eef0f6;--card:#fff;--card2:#f4f5fa;--ink:#171923;--mut:#626b7d;--line:#e2e5ef;--bubble:#fff;--mine:#d9f3ee;--glass:#fff;background:#eef0f6;color:var(--ink)}
+a{color:#8ab8ff}body:not(.dark) a{color:#2456c8}
+.top{position:sticky;top:0;z-index:40;margin:0;border-radius:0;max-width:none;background:rgba(7,8,18,.96);border-bottom:1px solid rgba(255,255,255,.07);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body:not(.dark) .top{background:rgba(255,255,255,.97);border-bottom-color:var(--line)}
+.topin{max-width:760px;min-height:72px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;gap:10px}
+.logo{font-size:27px;font-weight:900;letter-spacing:-.04em;color:#fff;gap:10px;min-width:0}
+body:not(.dark) .logo{color:var(--ink)}
+.logo .mascot{width:48px;height:48px;object-fit:contain;flex:0 0 auto}
+.logo .accent{color:var(--vio2)}
+.logowrap{min-width:0}.tagline{font-size:12.5px;color:#a7adbd;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-2px}
+body:not(.dark) .tagline{color:var(--mut)}
+.nav{display:none!important}
+.topicons{margin-left:auto;display:flex;gap:8px;align-items:center}
+.topicons button{display:flex!important;align-items:center;justify-content:center;position:relative;width:48px;height:48px;border-radius:50%;background:#1b1e2a;color:#fff;border:1px solid rgba(255,255,255,.06);cursor:pointer;padding:0}
+body:not(.dark) .topicons button{background:var(--card2);color:var(--ink);border-color:var(--line)}
+.topicons svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.topicons .avatar{width:48px;height:48px;box-shadow:0 0 0 2px var(--vio2)}
+.topicons .badge{position:absolute;top:-3px;right:-3px;background:#ef2b2b;color:#fff;border:2px solid #070812;border-radius:999px;min-width:22px;height:22px;line-height:18px;padding:0 5px;font-size:12px;font-weight:900}
+.wrap{max-width:760px;padding:12px 12px calc(var(--navh) + env(safe-area-inset-bottom) + 26px)}
+.card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+body:not(.dark) .card{box-shadow:0 8px 24px rgba(30,35,60,.07)}
+@media(max-width:560px){.card{content-visibility:visible;contain-intrinsic-size:none}}
+h1,h2,h3{color:var(--ink)}h2{font-size:21px}.muted{color:var(--mut)}
+input,textarea,select{background:var(--card2)!important;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 15px}
+input::placeholder,textarea::placeholder{color:var(--mut)}
+.btn{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;border:0;border-radius:999px;font-weight:850;box-shadow:0 8px 20px rgba(124,58,237,.28)}
+.btn2{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:999px;font-weight:750}
+.err{background:#3a1620;border-color:#7f1d2d;color:#fecdd3}.ok{background:#0d2f24;border-color:#166534;color:#bbf7d0}
+body:not(.dark) .err{background:#ffe3e3;color:#7f1d1d}body:not(.dark) .ok{background:#e4f6df;color:#14532d}
+.pill{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.status{background:var(--card2);color:var(--ink);border-color:var(--line)}
+.avatar{box-shadow:none;background:var(--card2);color:var(--vio2)}
+/* historias */
+.storiescard{background:transparent!important;border:0!important;box-shadow:none!important;padding:4px 0 2px!important;margin-bottom:8px}
+.stories{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 10px;scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
+.story{flex:0 0 auto;width:78px;background:none;border:0;color:var(--ink);cursor:pointer;padding:0;text-align:center}
+.story .ring{width:72px;height:72px;margin:auto;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,#f59e0b,#ec4899,#7c3aed,#2563eb,#f59e0b);display:block;position:relative}
+.story .ring img,.story .ring .ph{width:100%;height:100%;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--vio2);font-size:28px;font-weight:900;border:3px solid var(--bg)}
+.story .nm{display:block;margin-top:6px;font-size:13px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story.create{width:92px}
+.story.create .ring{width:92px;height:104px;border-radius:18px;padding:0;background:var(--card2);border:1px solid var(--line);overflow:hidden}
+.story.create .ring img{border-radius:18px;border:0}
+.story.create .plusbadge{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-radius:50%;background:#2f7bff;color:#fff;font-size:22px;line-height:28px;font-weight:900;border:2px solid var(--bg)}
+.story .plus::after{display:none}
+.emptystate{text-align:center;padding:26px 16px}.emptystate img{width:96px;height:96px;object-fit:contain}.emptystate h3{margin:8px 0 4px}
+/* composer */
+.composercard{padding:14px 16px}
+.composerrow{display:flex;gap:12px;align-items:flex-start}
+.composerrow .avatar{width:50px;height:50px;flex:0 0 auto}
+.composerrow textarea{flex:1;min-width:0;margin:0;border-radius:24px;min-height:52px;resize:vertical}
+.composeractions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.composeractions .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--ink);cursor:pointer;font-size:21px}
+.composeractions .btn{margin-left:auto;min-height:48px;padding:11px 22px}
+.emojipick{display:none;gap:4px;flex-wrap:wrap;margin-top:10px}.emojipick.open{display:flex}
+.emojipick button{width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card2);font-size:23px;cursor:pointer}
+.filterdetails{margin-top:10px}.filterdetails summary{cursor:pointer;color:var(--mut);font-weight:700;padding:8px 2px}
+.filterrow button{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.mediaprev img,.mediaprev video{width:100%;border-radius:18px;margin-top:10px}
+/* publicaciones */
+.posthead{gap:11px}.posthead .avatar{width:52px;height:52px}
+.posthead .who b{font-size:18px;color:var(--ink)}
+.posthead .when{display:block;color:var(--mut);font-size:13px;margin-top:1px}
+.posthead .followbtn{color:#8ab8ff;font-weight:800;background:none;border:0;cursor:pointer}
+.posthead .dots{color:var(--mut);background:none;border:0;font-size:22px;cursor:pointer}
+.posttext{font-size:17px;line-height:1.5;margin:12px 2px 4px;color:var(--ink)}
+.postimg,.photoimg,.postvid{width:100%;border-radius:18px;margin-top:12px;object-fit:cover;background:var(--card2)}
+.poststats{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin:12px 2px 4px}
+.poststats .rx{color:var(--ink);font-weight:700}
+.actbar{display:flex;gap:4px;border-top:1px solid var(--line);margin-top:10px;padding-top:6px;flex-wrap:nowrap}
+.actbar .actbtn{flex:1;min-height:50px;background:transparent!important;border:0;border-radius:14px;color:var(--mut);font-size:15px;font-weight:750;cursor:pointer;padding:9px 4px;white-space:nowrap}
+.actbar .actbtn.on{color:#60a5fa}.actbar .actbtn.savebtn{flex:0 0 48px}
+.actbar .actbtn:active{background:var(--card2)!important}
+.reactrow{background:var(--card2);border-color:var(--line)}
+.viewcomments{color:var(--mut)}
+.sharedbox{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:10px}
+/* personas */
+.suggesthead{display:flex;align-items:center;gap:8px}.suggesthead h3{flex:1;margin:4px 0}
+.suggestrow{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:8px 2px 4px;scrollbar-width:none}.suggestrow::-webkit-scrollbar{display:none}
+.suggestcard{flex:0 0 150px;background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:10px;text-align:center}
+.suggestcard .sugphoto{width:100%;height:118px;border-radius:16px;object-fit:cover;background:linear-gradient(145deg,#2a2145,#123f3a);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;color:#c4b5fd}
+.suggestcard b{display:block;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggestcard .muted{font-size:12.5px;min-height:34px}
+.addbtn{width:100%;min-height:48px;border:0;border-radius:999px;background:#2f7bff;color:#fff;font-weight:850;cursor:pointer;margin-top:8px}
+.addbtn.following{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.peoplegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.peoplegrid .suggestcard{flex:none}
+/* navegación inferior */
+.bottomnav{display:flex!important;position:fixed;z-index:45;left:0;right:0;bottom:0;max-width:760px;margin:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(10,11,22,.97);border-top:1px solid rgba(255,255,255,.08);border-radius:0;box-shadow:0 -10px 30px rgba(0,0,0,.28);backdrop-filter:none;-webkit-backdrop-filter:none}
+body:not(.dark) .bottomnav{background:rgba(255,255,255,.98);border-top-color:var(--line);box-shadow:0 -10px 30px rgba(30,35,60,.10)}
+.bottomnav button{flex:1;min-height:60px;border:0;border-radius:18px;background:transparent;color:#9aa1b5;font-size:12px;font-weight:750;padding:5px 1px;position:relative;cursor:pointer}
+body:not(.dark) .bottomnav button{color:var(--mut)}
+.bottomnav button .ic{display:flex;justify-content:center;margin-bottom:2px}
+.bottomnav button svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.bottomnav button.on{background:transparent;color:var(--vio2);box-shadow:none}
+.bottomnav button.on svg{fill:currentColor;stroke:currentColor}
+.bottomnav button.on::after{content:"";position:absolute;left:28%;right:28%;bottom:1px;height:3px;border-radius:99px;background:var(--vio2)}
+.bottomnav button.createbtn{flex:0 0 72px}
+.bottomnav button.createbtn .pluscircle{width:58px;height:58px;margin:-16px auto 0;border-radius:50%;background:linear-gradient(145deg,#8b5cf6,#6d28d9);color:#fff;font-size:36px;line-height:54px;font-weight:300;box-shadow:0 12px 26px rgba(124,58,237,.42);border:4px solid #0a0b16}
+body:not(.dark) .bottomnav button.createbtn .pluscircle{border-color:#fff}
+.bottomnav .badge{position:absolute;top:2px;right:calc(50% - 26px);background:#ef2b2b;color:#fff;border:2px solid #0a0b16;border-radius:999px;min-width:22px;height:22px;line-height:18px;padding:0 5px;font-size:12px;font-weight:900}
+body:not(.dark) .bottomnav .badge{border-color:#fff}
+/* resto pantallas */
+.menu a,.menulist a{color:var(--ink);border-bottom:1px solid var(--line)}
+.menu a:active,.menulist a:active{background:var(--card2)}
+.roomgrid button{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.roomgrid button.on{background:var(--vio);color:#fff}
+.chatbubble,.msg{background:var(--bubble);color:var(--ink);border:1px solid var(--line)}
+.chatmsg.me .chatbubble,.msg.me{background:linear-gradient(135deg,#134e4a,#35225f);color:#fff}
+body:not(.dark) .chatmsg.me .chatbubble,body:not(.dark) .msg.me{background:linear-gradient(135deg,#c9f5ee,#e3dcff);color:var(--ink)}
+.convhead{background:var(--card);border:1px solid var(--line)}
+.composer input{background:var(--card2);color:var(--ink)}
+.sendbtn{background:var(--vio)}
+.connecting .box{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.connecting .acts button{background:var(--card2);color:var(--ink)}
+.liveempty{background:var(--card2);border-color:var(--line);color:var(--ink)}
+.liveperson{background:var(--card2);color:var(--ink)}
+.pkchat{background:var(--card2)}.pkchatmsg .bub{background:var(--card);color:var(--ink)}
+.pkquick button{background:var(--card2);color:var(--ink)}
+.docbox,.offlinebar,.quotebox,.reactpill{background:var(--card2);color:var(--ink);border-color:var(--line)}
+#pullRefresh{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+/* login primero, oscuro premium */
+.authcard{max-width:560px;margin:18px auto;padding:22px}
+.authcard .mascotcard img{width:92px;height:92px}
+.authtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:5px}
+.authtabs button{min-height:52px;border:0;border-radius:999px;background:transparent;color:var(--mut);font-weight:850;cursor:pointer}
+.authtabs button.on{background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff}
+.authcard .btn{width:100%;min-height:56px;margin-top:8px}
+.authlink{color:#8ab8ff}
+.hero{background:linear-gradient(145deg,#241243,#101827 60%,#0b2f2c);border:1px solid var(--line)}
+@media(max-width:420px){
+ .wrap{padding-left:9px;padding-right:9px}.card{padding:14px;border-radius:20px}
+ .logo{font-size:23px}.logo .mascot{width:42px;height:42px}.tagline{font-size:11px}
+ .topin{padding-left:10px;padding-right:10px;gap:6px}.topicons{gap:6px}
+ .topicons button,.topicons .avatar{width:44px;height:44px}
+ .actbar .actbtn{font-size:13.5px;padding:8px 2px}
+ .story{width:70px}.story .ring{width:66px;height:66px}.story.create{width:84px}.story.create .ring{width:84px;height:98px}
+ .bottomnav button{font-size:11px}.bottomnav button.createbtn{flex-basis:64px}
+}
+@media(max-width:360px){.tagline{display:none}.logo{font-size:21px}.topicons button,.topicons .avatar{width:42px;height:42px}}
+
+/* v25 ajustes tras captura 360px */
+body.dark .card{background:var(--card)}
+body.dark .bottomnav{background:rgba(10,11,22,.97)}
+body.dark input,body.dark textarea,body.dark select{background:var(--card2)!important}
+.bottomnav button.createbtn .pluscircle{display:block}
+.story.create{width:96px}.story.create .nm{white-space:normal;line-height:1.15;font-size:12.5px}
+.composerrow textarea{resize:none}
+.authcard .mascotcard{align-items:flex-start}.authcard .mascotcard img{width:80px;height:80px}.authcard .mascotcard h2{font-size:21px;line-height:1.2}
+@media(max-width:360px){.tagline{display:block;font-size:10px}.logo{font-size:20px}.logo .mascot{width:38px;height:38px}.topicons button,.topicons .avatar{width:40px;height:40px}}
+.suggesthead .dots{background:transparent;border:0;color:var(--mut);font-size:20px;cursor:pointer;width:44px;height:44px}
+body.dark .suggestcard{background:var(--card2)}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -565,13 +721,13 @@ function cacheAvatar(uid,photo){if(uid&&photo){const isNew=avatarCache[uid]!=pho
 function fillAvatar(uid,photo){if(photo){cacheAvatar(uid,photo);return photo}return avatarCache[uid]||''}
 const knownPhotoIds=()=>Object.keys(avatarCache).map(Number);
 const hora=ts=>new Date(ts).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
-function applyDark(){const d=localStorage.getItem('forti_dark');document.body.classList.toggle('dark',d=='1'||(d==null&&matchMedia('(prefers-color-scheme: dark)').matches))}
+function applyDark(){const d=localStorage.getItem('forti_dark');document.body.classList.toggle('dark',d!='0')}
 function toggleDark(){const on=!document.body.classList.contains('dark');localStorage.setItem('forti_dark',on?'1':'0');applyDark()}
 
 // v13: teclado móvil sin tapar composer + tema del navegador
 function v15Viewport(){const vv=window.visualViewport;if(!vv)return;const ae=document.activeElement;const typing=ae&&/INPUT|TEXTAREA/.test(ae.tagName);const kb=typing?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;document.documentElement.style.setProperty('--kb',(kb>80?kb:0)+'px')}
 if(window.visualViewport){visualViewport.addEventListener('resize',v15Viewport);document.addEventListener('focusout',()=>setTimeout(v15Viewport,60));v15Viewport()}
-const _applyDark13=applyDark;applyDark=function(){_applyDark13();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=document.body.classList.contains('dark')?'#17102b':'#6d28d9'};applyDark();
+const _applyDark13=applyDark;applyDark=function(){_applyDark13();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=document.body.classList.contains('dark')?'#070812':'#eef0f6'};applyDark();
 const COUNTRIES=[['ES','🇪🇸 España'],['MX','🇲🇽 México'],['AR','🇦🇷 Argentina'],['CO','🇨🇴 Colombia'],['CL','🇨🇱 Chile'],['PE','🇵🇪 Perú'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['UY','🇺🇾 Uruguay'],['GT','🇬🇹 Guatemala'],['CU','🇨🇺 Cuba'],['DO','🇩🇴 República Dominicana'],['HN','🇭🇳 Honduras'],['NI','🇳🇮 Nicaragua'],['SV','🇸🇻 El Salvador'],['CR','🇨🇷 Costa Rica'],['PA','🇵🇦 Panamá'],['PR','🇵🇷 Puerto Rico'],['US','🇺🇸 Estados Unidos'],['BR','🇧🇷 Brasil'],['OT','🌐 Otro país']];
 const ROOMS=[['internacional','🌍 Internacional'],['espana','🇪🇸 España'],['mexico','🇲🇽 México'],['argentina','🇦🇷 Argentina'],['colombia','🇨🇴 Colombia'],['chile','🇨🇱 Chile'],['peru','🇵🇪 Perú'],['venezuela','🇻🇪 Venezuela'],['ecuador','🇪🇨 Ecuador'],['bolivia','🇧🇴 Bolivia'],['paraguay','🇵🇾 Paraguay'],['uruguay','🇺🇾 Uruguay'],['guatemala','🇬🇹 Guatemala'],['cuba','🇨🇺 Cuba'],['dominicana','🇩🇴 Dominicana'],['honduras','🇭🇳 Honduras'],['nicaragua','🇳🇮 Nicaragua'],['salvador','🇸🇻 El Salvador'],['costarica','🇨🇷 Costa Rica'],['panama','🇵🇦 Panamá'],['puertorico','🇵🇷 Puerto Rico'],['usa','🇺🇸 EE. UU.'],['brasil','🇧🇷 Brasil'],['resto','🌐 Resto del mundo']];
 const countryLabel=c=>(COUNTRIES.find(x=>x[0]==(c||'OT'))||COUNTRIES.at(-1))[1];
@@ -1150,22 +1306,29 @@ async function api(a,d={}){
 }
 function thumbUrl(u,w){if(!u||typeof u!='string')return u||'';if(u.includes('/media/')||u.includes('/photo/'))return u+(u.includes('?')?'&':'?')+'w='+w;return u}
 function avatar(u,cls='avatar'){const ph0=u?fillAvatar(u.id,u.photo):'';const ph=thumbUrl(ph0,cls=='bigava'?480:96);return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#4c1d95;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
-function logoHtml(){return `${mascotImg()}Monstruito<span class="dot">.</span>`}
+function logoHtml(){return `${mascotImg()}<span>Monstru<span class="accent">ito</span></span>`}
 function header(unread=0){
- const tab=(v,ic,label,badge)=>`<button class="${view==v||(v=='jugar'&&(view=='juego'||view=='poker'))||(v=='mas'&&['perfil','gente','notificaciones','ajustes','grupos','directos','guardados','buscar'].includes(view))?'on':''}" onclick="go('${v}')"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
- return`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div><div class="nav">
- ${[['inicio','Inicio'],['buscar','🔎 Buscar'],['directos','🔴 Directos'],['grupos','👥 Grupos'],['juego','🎮 Juego'],['poker','🃏 Póker'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
- <button onclick="logout()">Salir</button></div>
- <div class="topicons"><button onclick="go('buscar')" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button><button onclick="go('directos')" aria-label="Directos">🔴</button><button onclick="go('mensajes')" aria-label="Mensajes">✉️${unreadCache.msgs?`<span class="badge">${unreadCache.msgs}</span>`:''}</button><button onclick="go('notificaciones')" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button></div></div></div>
- <div class="bottomnav">${tab('inicio','<svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg>','Inicio')}${tab('chat','<svg viewBox="0 0 24 24"><path d="M4 5 h16 v11 H9 l-5 4 z"/></svg>','Chat')}${tab('jugar','<svg viewBox="0 0 24 24"><path d="M7 8 h10 a5 5 0 0 1 5 5 c0 2.8-2.2 5-5 5-1.5 0-2.6-.7-3.4-1.6 H10.4 C9.6 17.3 8.5 18 7 18 c-2.8 0-5-2.2-5-5 a5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>','Jugar')}${tab('directos','<svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5 L21 7 v10 l-6-3.5"/></svg>','Directos')}${tab('mas','<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>','Más',unreadCache.msgs+unreadCache.notifs)}</div>`}
+ const active=v=>view==v||(v=='jugar'&&['juego','poker','zombis'].includes(view))||(v=='mensajes'&&view=='chat');
+ const tab=(v,ic,label,badge)=>`<button class="${active(v)?'on':''}" onclick="go('${v}')" aria-label="${label}"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+ const meAvatar=me?avatar(me):'';
+ return`<div class="top"><div class="topin"><div class="logowrap"><div class="logo">${logoHtml()}</div><div class="tagline">Conecta. Comparte. Disfruta.</div></div>
+ <div class="topicons"><button onclick="go('buscar')" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button><button onclick="go('notificaciones')" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button><button onclick="profile(me.id)" aria-label="Mi perfil">${meAvatar}</button></div></div></div>
+ <div class="bottomnav">${tab('inicio','<svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg>','Inicio')}${tab('gente','<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.7-5 5.5-5s4.9 1.6 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15.2c2.3.2 3.7 1.7 4.2 4.3"/></svg>','Amigos')}<button class="createbtn" onclick="createMenu()" aria-label="Crear"><span class="pluscircle">+</span></button>${tab('mensajes','<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>','Chat',unreadCache.msgs)}${tab('jugar','<svg viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5c0 2.8-2.2 5-5 5-1.5 0-2.6-.7-3.4-1.6H10.4C9.6 17.3 8.5 18 7 18c-2.8 0-5-2.2-5-5a5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>','Juegos')}</div>`}
+function createMenu(){showOverlay(`<div class="ttl">Crear en Monstruito</div><p class="sub">Elige qué quieres compartir con tu gente.</p>
+ <div class="menulist" style="text-align:left">
+ <a onclick="closeOverlay();go('inicio');setTimeout(()=>{const t=document.getElementById('postText');if(t){t.focus();t.scrollIntoView({block:'center'})}},350)"><span class="ic">✍️</span>Nueva publicación</a>
+ <a onclick="closeOverlay();go('inicio');setTimeout(()=>{const f=document.getElementById('storyFile');if(f)f.click()},450)"><span class="ic">⭕</span>Nueva historia</a>
+ <a onclick="closeOverlay();go('directos')"><span class="ic">🔴</span>Empezar un directo</a>
+ <a onclick="closeOverlay();go('grupos')"><span class="ic">👥</span>Crear o buscar un grupo</a>
+ <a onclick="closeOverlay();go('mas')"><span class="ic">•••</span>Más opciones</a></div>
+ <div class="callbtns"><button class="btn2" onclick="closeOverlay()">Cancelar</button></div>`)}
 async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver()?120000:45000))return;try{const r=await api('notifications',{light:1});lastBadgeAt=Date.now();const prevMsgs=prevUnreadMsgs;unreadCache={notifs:r.unread||0,msgs:r.unreadMsgs||0};prevUnreadMsgs=unreadCache.msgs;
  if(prevMsgs!==null&&unreadCache.msgs>prevMsgs&&!(view=='mensajes'&&dmPeer))notifyInApp('✉️ Nuevo mensaje en Monstruito','Tienes mensajes sin leer en Monstruito','onda-msg');
  document.querySelectorAll('.bottomnav .badge,.topicons .badge').forEach(e=>e.remove());
- const bn=document.querySelector('.bottomnav button:last-child');const tot=unreadCache.msgs+unreadCache.notifs;
- if(bn&&tot)bn.insertAdjacentHTML('beforeend',`<span class="badge">${tot}</span>`);
+ const bn=document.querySelectorAll('.bottomnav button')[3];
+ if(bn&&unreadCache.msgs)bn.insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.msgs}</span>`);
  const ti=document.querySelectorAll('.topicons button');
- if(ti[2]&&unreadCache.msgs)ti[2].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.msgs}</span>`);
- if(ti[3]&&unreadCache.notifs)ti[3].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.notifs}</span>`);
+ if(ti[1]&&unreadCache.notifs)ti[1].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.notifs}</span>`);
 }catch(e){}}
 async function shell(html){nativeSession();document.body.classList.toggle('inconv',html.includes('convwrap'));$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);saveMeCache();refreshBadges();
  if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},60000);startCallPolling()}
@@ -1187,6 +1350,7 @@ function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class=
  <div class="menulist">
  <a onclick="profile(${me.id})"><span class="ic">👤</span>Mi perfil</a>
  <a onclick="go('mensajes')"><span class="ic">✉️</span>Mensajes privados${unreadCache.msgs?` <span class="badge">${unreadCache.msgs}</span>`:''}</a>
+ <a onclick="go('chat')"><span class="ic">🌍</span>Chat por países</a>
  <a onclick="go('notificaciones')"><span class="ic">🔔</span>Notificaciones${unreadCache.notifs?` <span class="badge">${unreadCache.notifs}</span>`:''}</a>
  <a onclick="go('buscar')"><span class="ic">🔎</span>Buscar</a>
  <a onclick="go('directos')"><span class="ic">🔴</span>Directos</a>
@@ -1208,7 +1372,7 @@ function login(msg='',tab){if(tab)authTab=tab;view='login';const m=String(msg||'
  const form=authTab=='register'?`<h2>Crear mi cuenta</h2><input id="rname" autocomplete="name" placeholder="Nombre y apellidos"><input id="remail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="rpass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select>${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b></div>`:''}<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}"><button class="btn" onclick="doRegister()">Crear mi cuenta</button><p class="muted">Usa una contraseña única. Te daremos un código de recuperación: guárdalo.</p>`
  :authTab=='recover'?`<h2>Recuperar contraseña</h2><input id="xemail" type="email" autocomplete="email" placeholder="Tu correo de Monstruito"><input id="xcode" placeholder="Código de recuperación"><input id="xnew" type="password" autocomplete="new-password" placeholder="Contraseña nueva (mínimo 6)"><button class="btn" onclick="doRecover()">Cambiar contraseña</button><a class="authlink" onclick="login('','login')">Volver a iniciar sesión</a>`
  :`<h2>Iniciar sesión</h2><input id="lemail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña"><button class="btn" onclick="doLogin()">Entrar</button><a class="authlink" onclick="login('','recover')">¿Olvidaste tu contraseña?</a>`;
- $('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div><div style="margin-left:auto;font-weight:700">Tu gente, tus momentos</div></div></div>
+ $('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div></div></div>
 <div class="wrap"><div class="card authcard"><div class="mascotcard"><img src="${MASCOT}" alt="Monstruito"><div><h2>¡Hola! Soy Monstruito 👁️</h2><p class="muted">Entra o crea tu cuenta para ver tu gente, mensajes, directos y juegos.</p><p id="serverStatusLogin" class="muted"></p></div></div>
 <div class="authtabs"><button class="${authTab=='login'?'on':''}" onclick="login('','login')">Iniciar sesión</button><button class="${authTab=='register'?'on':''}" onclick="login('','register')">Crear cuenta</button></div>
 ${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${m?err(m):''}${form}</div>
@@ -1224,12 +1388,12 @@ function logout(){chatGen++;dmGen++;if(typeof callCleanup=='function')callCleanu
 function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=dataSaver()?720:1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',dataSaver()?0.62:0.82))};img.src=URL.createObjectURL(f)}
 function relTime(ts){if(!ts)return'';const s=Math.max(0,(Date.now()-ts)/1000);if(s<3600)return'Hace '+Math.max(1,Math.floor(s/60))+' min';if(s<86400)return'Hace '+Math.floor(s/3600)+'h';return date(ts)}
 function postCard(p){const sharedKind={post:'una publicación',photo:'una foto',video:'un vídeo'}[p.shared_kind]||'';
- return`<div class="card" data-postid="${p.id}"><div class="posthead">${avatar({id:p.uid,name:p.uname,photo:p.uphoto})}<div class="who"><a onclick="profile(${p.uid})"><b>${esc(p.uname||'')}</b></a>${(p.group_name||p.gname)?`<div class="muted">en ${esc(p.group_name||p.gname)}</div>`:''}${p.wall&&p.wall!=p.uid?`<div class="muted">en un tablón</div>`:''}</div><span class="when">${p.ts?relTime(p.ts):''}</span>${me&&p.uid!=me.id?`<button class="followbtn" onclick="follow(${p.uid})">· Seguir</button>`:''}<button class="dots" aria-label="Más opciones" onclick="profile(${p.uid})">···</button></div>
+ return`<div class="card" data-postid="${p.id}"><div class="posthead">${avatar({id:p.uid,name:p.uname,photo:p.uphoto})}<div class="who"><a onclick="profile(${p.uid})"><b>${esc(p.uname||'')}</b></a><span class="when">${p.ts?relTime(p.ts):''}${(p.group_name||p.gname)?` · en ${esc(p.group_name||p.gname)}`:''}${p.wall&&p.wall!=p.uid?' · en un tablón':''}</span></div>${me&&p.uid!=me.id?`<button class="followbtn" onclick="follow(${p.uid})">Seguir</button>`:''}<button class="dots" aria-label="Más opciones" onclick="profile(${p.uid})">···</button></div>
  ${sharedKind?`<div class="muted" style="margin-top:8px">↗️ Compartió ${sharedKind}</div>`:''}
+ ${p.text?`<p class="posttext">${esc(p.text).replace(/#([\p{L}0-9_]+)/gu,'<a onclick="searchView(\'#$1\')"><b>#$1</b></a>')}</p>`:''}
  ${mediaHtml(p)}
- ${p.shared?`<div class="sharedbox">${p.shared.uname?`<b>${esc(p.shared.uname)}</b>`:''}${mediaHtml(p.shared)}${p.shared.text?`<p class="posttext">${esc(p.shared.text)}</p>`:''}</div>`:''}
+ ${p.shared?`<div class="sharedbox">${p.shared.uname?`<b>${esc(p.shared.uname)}</b>`:''}${p.shared.text?`<p class="posttext">${esc(p.shared.text)}</p>`:''}${mediaHtml(p.shared)}</div>`:''}
  ${actBar('post',p)}
- ${p.text?`<p class="posttext">${esc(p.text).replace(/#([\p{L}0-9_]+)/gu,'<a onclick="searchView(\'#$1\')" style="color:#2563eb;font-weight:700">#$1</a>')}</p>`:''}
  ${p.comments?`<button class="viewcomments" onclick="toggleComments('post',${p.id})">Ver ${p.comments} comentario${p.comments==1?'':'s'}…</button>`:''}</div>`}
 async function feed(){view='inicio';let r,sr,offline=false;
  const _cached=loadFeedCache();
@@ -1258,9 +1422,8 @@ function feedPaint(r,sr,offline){setTimeout(loadSuggestions,900);
  shell(`<div class="cols">${side()}<div>
  ${offlineBarHtml(offline)}
  ${storiesHtml(storyList)}
- <div class="card"><h2>Inicio</h2><p>Hola, <b>${esc(me.name)}</b>. ¿Qué estás pensando?</p>
- ${composerHtml('Escribe en tu tablón…','Publicar','publish()')}</div>
- <div id="feedPosts">${r.posts.length?r.posts.map(postCard).join(''):'<div class="card">Todavía no hay nada en tu tablón. Publica algo o busca gente y añádela como amiga.</div>'}</div>
+ <div class="card composercard">${composerHtml('¿Qué estás pensando?','Publicar','publish()')}</div>
+ <div id="feedPosts">${r.posts.length?r.posts.map(postCard).join(''):`<div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Tu tablón está tranquilo</h3><p class="muted">Publica algo o busca gente real y añádela como amiga.</p><button class="btn" onclick="go('gente')">Buscar gente</button></div>`}</div>
  <div id="trendBox"></div><div id="suggestBox"></div>
  ${r.posts.length?'<button class="btn2 loadolder" onclick="loadOlderFeed(this)">⬆️ Cargar anteriores</button>':''}
  </div></div>`)}
@@ -1290,12 +1453,15 @@ function renderMediaPrev(){const el=$('#mediaPrev');if(!el)return;
  ((pendingPostPhoto||pendingPostVideo)?`<button class="btn2" style="margin-top:6px" onclick="clearPendingMedia();renderMediaPrev()">✖ Quitar foto/vídeo</button>`:'')}
 function pickPostPhoto(input){readPhoto(input,v=>{pendingPostPhoto=v;renderMediaPrev()});input.value=''}
 function pickPostVideo(input){readVideoFile(input,v=>{pendingPostVideo=v.video;pendingPostThumb=v.thumb;renderMediaPrev()})}
-function composerHtml(ph,btn,fn){return`<textarea id="postText" rows="3" placeholder="${esc(ph)}"></textarea><div id="mediaPrev" class="mediaprev"></div>
- <div class="row" style="flex-wrap:wrap"><label class="btn2">📷 Foto<input type="file" accept="image/*" hidden onchange="pickPostPhoto(this)"></label>
- <label class="btn2">🎬 Vídeo<input type="file" accept="video/*" hidden onchange="pickPostVideo(this)"></label>
+function composerHtml(ph,btn,fn){return`<div class="composerrow">${me?avatar(me):''}<textarea id="postText" rows="2" placeholder="${esc(ph)}"></textarea></div><div id="mediaPrev" class="mediaprev"></div>
+ <div class="composeractions"><label class="iconbtn" aria-label="Añadir foto" title="Foto">🖼️<input type="file" accept="image/*" hidden onchange="pickPostPhoto(this)"></label>
+ <label class="iconbtn" aria-label="Añadir vídeo" title="Vídeo">🎬<input type="file" accept="video/*" hidden onchange="pickPostVideo(this)"></label>
+ <button type="button" class="iconbtn" aria-label="Añadir emoji" title="Emoji" onclick="document.getElementById('emojiPick').classList.toggle('open')">😊</button>
  <button class="btn" onclick="${fn}">${btn}</button></div>
- <div class="filterrow" aria-label="Filtros de foto">${[['Sin filtro',''],['Vivo','saturate(1.5) contrast(1.1)'],['Suave','brightness(1.08) saturate(.85)'],['Blanco y negro','grayscale(1)'],['Cálido','sepia(.45) saturate(1.2)']].map(f=>`<button type="button" onclick="applyPhotoFilter('${f[1]}')">${f[0]}</button>`).join('')}</div>
- <p class="muted">Vídeo: máximo 2,4 MB y 60 segundos. El filtro se aplica a la foto al publicar.</p>`}
+ <div class="emojipick" id="emojiPick">${['😍','😂','❤️','👍','🔥','🎉','😮','🥰','💪','🌅'].map(e=>`<button type="button" onclick="insertEmoji('${e}')">${e}</button>`).join('')}</div>
+ <details class="filterdetails"><summary>Filtros de foto</summary><div class="filterrow" aria-label="Filtros de foto">${[['Sin filtro',''],['Vivo','saturate(1.5) contrast(1.1)'],['Suave','brightness(1.08) saturate(.85)'],['Blanco y negro','grayscale(1)'],['Cálido','sepia(.45) saturate(1.2)']].map(f=>`<button type="button" onclick="applyPhotoFilter('${f[1]}')">${f[0]}</button>`).join('')}</div>
+ <p class="muted">Vídeo: máximo 2,4 MB y 60 segundos. El filtro se aplica a la foto al publicar.</p></details>`}
+function insertEmoji(e){const t=document.getElementById('postText');if(!t)return;t.value+=e;t.focus()}
 let pendingPhotoFilter='';
 function applyPhotoFilter(f){pendingPhotoFilter=f;const img=document.querySelector('#mediaPrev img');if(img)img.style.filter=f}
 const REACTIONS=[['like','👍','Me gusta'],['love','❤️','Me encanta'],['laugh','😂','Me divierte'],['wow','😮','Me asombra'],['sad','😢','Me entristece'],['angry','😡','Me enfada']];
@@ -1303,15 +1469,17 @@ function reactionCounts(p){const r=p.reactions;if(Array.isArray(r)){const o={};r
  if(r&&typeof r=='object')return r;return{}}
 function reactionTotal(p){if(typeof p.reactions=='number')return p.reactions;const o=reactionCounts(p);const t=Object.values(o).reduce((a,x)=>a+(+x||0),0);return t||p.likes||0}
 function actBar(kind,p){const total=reactionTotal(p),mine=p.myReaction||(p.liked?'like':'');
+ const mineLabel=(REACTIONS.find(r=>r[0]==mine)||[])[2]||'Me gusta';
  const mineEmoji=(REACTIONS.find(r=>r[0]==mine)||[])[1]||'👍';
- const summary=REACTIONS.filter(r=>reactionCounts(p)[r[0]]>0).map(r=>r[1]+reactionCounts(p)[r[0]]).join(' ');
- return`<div class="actbar" id="act-${kind}-${p.id}" data-my="${esc(mine)}" data-total="${total}">
- <button class="actbtn ${mine?'on':''}" aria-label="Reaccionar" onclick="toggleReactRow('${kind}',${p.id})">${mine&&mine!='like'?mineEmoji:'♡'} ${total||0}</button>
- <button class="actbtn" onclick="toggleComments('${kind}',${p.id})">💬 Comentarios${p.comments?' · '+p.comments:''}</button>
- <button class="actbtn" data-shares="${p.shares||0}" onclick="shareItem('${kind}',${p.id},this)">⇪ Compartir${p.shares?' ('+p.shares+')':''}</button>
- <button class="actbtn ${p.saved?'on':''}" aria-label="${p.saved?'Guardado':'Guardar'}" onclick="saveItem('${kind}',${p.id},this)">${p.saved?'🔖':'☆'}</button>
- ${kind=='post'&&p.uid==me.id?`<button class="actbtn" style="flex:0 0 52px" aria-label="Borrar" onclick="delPost(${p.id})">🗑️</button>`:''}</div>
- ${summary?`<div class="muted" style="margin-top:4px">${summary}</div>`:''}
+ const icons=REACTIONS.filter(r=>reactionCounts(p)[r[0]]>0).map(r=>r[1]).join('');
+ const right=[p.comments?`${p.comments} comentario${p.comments==1?'':'s'}`:'',p.shares?`${p.shares} ${p.shares==1?'vez compartido':'veces compartido'}`:''].filter(Boolean).join(' · ');
+ return`${(total||right)?`<div class="poststats"><span class="rx">${icons||'👍'} ${total||0}</span>${right?`<span>${right}</span>`:''}</div>`:''}
+ <div class="actbar" id="act-${kind}-${p.id}" data-my="${esc(mine)}" data-total="${total}">
+ <button class="actbtn ${mine?'on':''}" aria-label="Reaccionar" onclick="toggleReactRow('${kind}',${p.id})">${mineEmoji} ${mineLabel}</button>
+ <button class="actbtn" onclick="toggleComments('${kind}',${p.id})">💬 Comentar</button>
+ <button class="actbtn" data-shares="${p.shares||0}" onclick="shareItem('${kind}',${p.id},this)">↗ Compartir</button>
+ <button class="actbtn savebtn ${p.saved?'on':''}" aria-label="${p.saved?'Guardado':'Guardar'}" title="${p.saved?'Guardado':'Guardar'}" onclick="saveItem('${kind}',${p.id},this)">${p.saved?'🔖':'☆'}</button>
+ ${kind=='post'&&p.uid==me.id?`<button class="actbtn savebtn" aria-label="Borrar" title="Borrar" onclick="delPost(${p.id})">🗑️</button>`:''}</div>
  <div class="reactrow" id="react-${kind}-${p.id}">${REACTIONS.map(r=>`<button class="${mine==r[0]?'mine':''}" title="${r[2]}" aria-label="${r[2]}" onclick="doReact('${kind}',${p.id},'${r[0]}')">${r[1]}</button>`).join('')}</div>
  <div id="com-${kind}-${p.id}"></div>`}
 function toggleReactRow(kind,id){const el=$('#react-'+kind+'-'+id);if(el)el.classList.toggle('open')}
@@ -1323,14 +1491,14 @@ async function doReact(kind,id,reaction){try{const r=await api('react',{kind,tar
  if(r&&r.reactions!==undefined)total=reactionTotal(r);
  bar.dataset.my=mine;bar.dataset.total=total;
  const btn=bar.querySelector('.actbtn');const em=(REACTIONS.find(x=>x[0]==mine)||[])[1]||'👍';
- btn.textContent=em+' Reaccionar'+(total?' ('+total+')':'');btn.classList.toggle('on',!!mine);
+ btn.textContent=em+' '+((REACTIONS.find(x=>x[0]==mine)||[])[2]||'Me gusta');btn.classList.toggle('on',!!mine);
  document.querySelectorAll('#react-'+kind+'-'+id+' button').forEach((b,i)=>b.classList.toggle('mine',REACTIONS[i][0]==mine));
  toggleReactRow(kind,id)}catch(e){alert(e)}}
 async function shareItem(kind,id,btn){const text=prompt('Compartir en tu tablón. Añade un texto si quieres (opcional):','');if(text===null)return;
- try{await api('share',{kind,target:id,text});const n=(+btn.dataset.shares||0)+1;btn.dataset.shares=n;btn.textContent='↗️ Compartir ('+n+')';alert('Compartido en tu tablón ✔')}catch(e){alert(e)}}
+ try{await api('share',{kind,target:id,text});const n=(+btn.dataset.shares||0)+1;btn.dataset.shares=n;btn.textContent='↗ Compartir';alert('Compartido en tu tablón ✔')}catch(e){alert(e)}}
 async function saveItem(kind,id,btn){try{const r=await api('saveToggle',{kind,target:id});
  const now=r&&r.saved!==undefined?!!r.saved:!btn.classList.contains('on');
- btn.classList.toggle('on',now);btn.textContent=now?'🔖 Guardado':'🔖 Guardar';
+ btn.classList.toggle('on',now);btn.textContent=now?'🔖':'☆';btn.title=now?'Guardado':'Guardar';
  if(!now&&view=='guardados'){const c=btn.closest('.card');if(c)c.remove()}}catch(e){alert(e)}}
 function mediaHtml(p){const pre='none';const ph=thumbUrl(p.photo,dataSaver()?360:640);return`${p.photo?`<img class="postimg" loading="lazy" decoding="async" src="${ph}">`:''}${p.video?`<video class="postvid" controls playsinline preload="${pre}" ${p.thumb?`poster="${p.thumb}"`:''} src="${p.video}"></video>`:''}${(!p.photo&&!p.video&&p._cachedMedia)?'<div class="docbox">📷 Foto o vídeo guardado en la nube: se verá cuando vuelva la conexión.</div>':''}`}
 function mediaCard(p,kind){return`<div class="card"><div class="row" style="align-items:flex-start">${avatar({id:p.uid,name:p.uname||p.name,photo:p.uphoto})}<div><a onclick="profile(${p.uid})"><b>${esc(p.uname||p.name||'')}</b></a><div class="muted">${p.ts?date(p.ts):''}</div></div></div>
@@ -1341,10 +1509,10 @@ function normalizeStories(r){if(!r)return[];let arr=r.stories||r.items||[];
  if(r.users)arr=r.users.flatMap(u=>(u.stories||[]).map(st=>({uid:u.id||u.uid,uname:u.name||u.uname,uphoto:u.photo||u.uphoto,...st})));
  return Array.isArray(arr)?arr:[]}
 function storiesHtml(list){return`<div class="card storiescard"><div class="stories">
- <button class="story" onclick="document.getElementById('storyFile').click()"><span class="ring plus" style="display:block">${me.photo?`<img loading="lazy" decoding="async" src="${thumbUrl(me.photo,96)}">`:`<span class="ph">${esc((me.name||'?')[0].toUpperCase())}</span>`}</span><span class="nm">Tu historia</span></button>
+ <button class="story create" onclick="document.getElementById('storyFile').click()"><span class="ring">${me.photo?`<img loading="lazy" decoding="async" src="${thumbUrl(me.photo,360)}">`:`<img src="${MASCOT}" alt="Monstruito">`}<span class="plusbadge">+</span></span><span class="nm">Crear historia</span></button>
  <input id="storyFile" type="file" accept="image/*,video/*" hidden onchange="pickStory(this)">
- ${list.map((st,i)=>{const img=thumbUrl(st.uphoto||st.thumb||st.photo||'',96);return`<button class="story" onclick="openStory(${i})"><span class="ring" style="display:block">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}</span></button>`}).join('')}
- </div>${list.length?'':'<p class="muted" style="margin:0 0 8px">Todavía no hay historias. Toca «Tu historia» y sube una foto o un vídeo corto.</p>'}</div>`}
+ ${list.map((st,i)=>{const img=thumbUrl(st.uphoto||st.thumb||st.photo||'',96);return`<button class="story" onclick="openStory(${i})"><span class="ring">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}</span></button>`}).join('')}
+ </div>${list.length?'':'<p class="muted" style="margin:0 2px 8px">Todavía no hay historias de tu gente. Crea la primera.</p>'}</div>`}
 function showOverlay(html){let o=$('#ondaOverlay');if(!o){o=document.createElement('div');o.id='ondaOverlay';o.className='overlay';document.body.appendChild(o)}o.innerHTML=html;o.classList.add('open');return o}
 function closeOverlay(){const o=$('#ondaOverlay');if(o){o.classList.remove('open');o.innerHTML=''}pendingStory=null}
 function pickStory(input){const f=input.files[0];if(!f)return;
@@ -1446,10 +1614,10 @@ async function profile(uid){view='perfil';curUser=uid;const r=await api('profile
  <div class="card"><h2>Tablón de ${esc(u.name.split(' ')[0])}</h2>${composerHtml(uid==me.id?'¿Qué estás pensando?':'Escribe en su tablón…','Publicar en el tablón',`publish(${uid})`)}</div>
  ${posts.posts.map(postCard).join('')}</div></div>`);loadBadges(uid)}
 async function follow(uid){await api('follow',{uid});profile(uid)}
-async function people(q){view='gente';const r=await api('people',{q});shell(`<div class="cols">${side()}<div><div class="card"><h2>Gente</h2>
+async function people(q){view='gente';const r=await api('people',{q});const list=(r.people||[]).filter(u=>u.id!=me.id);
+ shell(`<div class="cols">${side()}<div><div class="card"><h2>Amigos</h2><p class="muted">Gente real de Monstruito. Añade a quien conozcas.</p>
  <div class="row"><input id="q" value="${esc(q)}" placeholder="Buscar por nombre o ciudad"><button class="btn" onclick="people(document.querySelector('#q').value)">Buscar</button></div></div>
- ${r.people.map(u=>`<div class="card"><div class="row" style="align-items:flex-start">${avatar(u)}<div><a onclick="profile(${u.id})"><b>${esc(u.name)}</b></a>${u.id==me.id?' (tú)':''}<div class="muted">${esc(u.city||'')} · ${countryLabel(u.country)}</div><div>${esc(u.status||u.bio||'')}</div></div></div>
- ${u.id!=me.id?`<p><button class="btn2" onclick="follow(${u.id});setTimeout(()=>people('${esc(q)}'),300)">${u.following?'Quitar de amigos':'Añadir como amigo'}</button> <button class="btn2" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">Mensaje</button></p>`:''}</div>`).join('')||'<div class="card">No se ha encontrado a nadie.</div>'}
+ ${list.length?`<div class="peoplegrid">${list.map(u=>`<div class="suggestcard">${thumbUrl(u.photo||'',360)?`<img class="sugphoto" loading="lazy" decoding="async" src="${thumbUrl(u.photo,360)}" onclick="profile(${u.id})">`:`<div class="sugphoto" onclick="profile(${u.id})">${esc((u.name||'?')[0].toUpperCase())}</div>`}<b>${esc(u.name)}</b><div class="muted">${esc(u.city||'')}${u.city?' · ':''}${countryLabel(u.country)}${u.status||u.bio?`<br>${esc(u.status||u.bio)}`:''}</div><button class="addbtn ${u.following?'following':''}" data-following="${u.following?1:0}" onclick="followSuggestion(this,${u.id})">${u.following?'✓ Siguiendo':'👤＋ Añadir'}</button><button class="btn2" style="width:100%;margin-top:8px" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">💬 Mensaje</button></div>`).join('')}</div>`:`<div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Todavía no hay nadie más</h3><p class="muted">Invita a tu gente para verla aquí. Sin personas falsas.</p><button class="btn" onclick="go('ajustes')">Invitar amigos</button></div>`}
  </div></div>`)}
 async function albums(uid){view='fotos';curUser=uid;const r=await api('albums',{uid});shell(`<div class="cols">${side()}<div><div class="card"><h2>Álbumes de fotos</h2>
  ${uid==me.id?`<div class="row"><input id="albumTitle" placeholder="Nombre del nuevo álbum"><button class="btn" onclick="createAlbum()">Crear álbum</button></div>
@@ -2582,9 +2750,11 @@ if(localStorage.getItem('onda_bigtext'))document.body.classList.add('bigtext');
   if(dy>90&&dx<40&&scrollY<=0){pulling=true;ind.classList.add('show')}else if(dy<40){pulling=false;ind.classList.remove('show')}},{passive:true});
  addEventListener('touchend',()=>{ind.classList.remove('show');if(pulling&&me&&mode=='online')go(view);startY=null;pulling=false},{passive:true});
  addEventListener('touchcancel',()=>{ind.classList.remove('show');startY=null;pulling=false},{passive:true})})();
+function suggestCard(u){const ph=thumbUrl(u.photo||'',360);return`<div class="suggestcard">${ph?`<img class="sugphoto" loading="lazy" decoding="async" src="${ph}" onclick="profile(${u.id})">`:`<div class="sugphoto" onclick="profile(${u.id})">${esc((u.name||'?')[0].toUpperCase())}</div>`}<b>${esc(u.name)}</b><div class="muted">${esc(u.city||'')}${u.city?' · ':''}${countryLabel(u.country||'ES')}</div><button class="addbtn ${u.following?'following':''}" data-following="${u.following?1:0}" onclick="followSuggestion(this,${u.id})">${u.following?'✓ Siguiendo':'👤＋ Añadir'}</button></div>`}
+async function followSuggestion(btn,uid){try{btn.disabled=true;await api('follow',{uid});const now=btn.dataset.following!='1';btn.dataset.following=now?1:0;btn.classList.toggle('following',now);btn.textContent=now?'✓ Siguiendo':'👤＋ Añadir'}catch(e){alert(e)}finally{btn.disabled=false}}
 async function loadSuggestions(){const el=document.getElementById('suggestBox');if(!el||mode!='online')return;
  try{const r=await api('people',{q:'',limit:8});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
   if(!list.length){el.innerHTML='';return}
-  el.innerHTML=`<div class="card"><h3>👋 Personas que quizá conozcas</h3><div class="suggestrow">${list.map(u=>`<div class="suggestcard">${avatar(u)}<div><b>${esc(u.name)}</b></div><div class="muted">${esc(u.city||'')} ${countryLabel(u.country||'ES')}</div><button class="btn2" onclick="follow(${u.id})">Seguir</button></div>`).join('')}</div></div>`}catch(e){el.innerHTML=''}}
+  el.innerHTML=`<div class="card"><div class="suggesthead"><span>⭐</span><h3>Personas que podrías conocer</h3><button class="dots" aria-label="Cerrar sugerencias" onclick="document.getElementById('suggestBox').innerHTML=''">✕</button></div><div class="suggestrow">${list.map(suggestCard).join('')}</div></div>`}catch(e){el.innerHTML=''}}
 new MutationObserver(()=>{['serverStatusLogin','serverStatusHelp'].forEach(id=>{const e=document.getElementById(id);if(e&&!e.dataset.done){e.dataset.done=1;serverStatus(id)}})}).observe(document.body,{childList:true,subtree:true});
 </script></body></html>
