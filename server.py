@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
-# Forti backend seguro: solo stdlib, SQLite parametrizado, PBKDF2, tokens aleatorios.
-import os, json, sqlite3, hashlib, hmac, secrets, base64, time, math, random, threading
+# Forti backend seguro: PBKDF2, tokens aleatorios, consultas parametrizadas.
+# Persistencia: si existe DATABASE_URL (postgres:// o postgresql://, ej. Neon) se usa
+# Postgres persistente (cuentas/fotos/chat sobreviven a reinicios de Render).
+# Sin DATABASE_URL se usa SQLite local (solo pruebas; en Render /tmp se borra).
+import os, json, sqlite3, hashlib, hmac, secrets, base64, time, math, random, threading, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 DB=os.environ.get("FORTI_DB","/tmp/forti.db")
+DATABASE_URL=os.environ.get("DATABASE_URL","").strip()
+USE_PG=DATABASE_URL.startswith(("postgres://","postgresql://"))
+if USE_PG:
+ import psycopg
+ from psycopg.rows import dict_row
+ DB_INTEGRITY_ERRORS=(sqlite3.IntegrityError,psycopg.errors.UniqueViolation)
+else:
+ DB_INTEGRITY_ERRORS=(sqlite3.IntegrityError,)
 COUNTRIES={"ES":"España","MX":"México","AR":"Argentina","CO":"Colombia","CL":"Chile","PE":"Perú","VE":"Venezuela","EC":"Ecuador","BO":"Bolivia","PY":"Paraguay","UY":"Uruguay","GT":"Guatemala","CU":"Cuba","DO":"República Dominicana","HN":"Honduras","NI":"Nicaragua","SV":"El Salvador","CR":"Costa Rica","PA":"Panamá","PR":"Puerto Rico","US":"Estados Unidos","BR":"Brasil","OT":"Otro país"}
 ROOMS={"internacional":"🌍 Internacional","espana":"🇪🇸 España","mexico":"🇲🇽 México","argentina":"🇦🇷 Argentina","colombia":"🇨🇴 Colombia","chile":"🇨🇱 Chile","peru":"🇵🇪 Perú","venezuela":"🇻🇪 Venezuela","ecuador":"🇪🇨 Ecuador","bolivia":"🇧🇴 Bolivia","paraguay":"🇵🇾 Paraguay","uruguay":"🇺🇾 Uruguay","guatemala":"🇬🇹 Guatemala","cuba":"🇨🇺 Cuba","dominicana":"🇩🇴 República Dominicana","honduras":"🇭🇳 Honduras","nicaragua":"🇳🇮 Nicaragua","salvador":"🇸🇻 El Salvador","costarica":"🇨🇷 Costa Rica","panama":"🇵🇦 Panamá","puertorico":"🇵🇷 Puerto Rico","usa":"🇺🇸 Estados Unidos","brasil":"🇧🇷 Brasil","resto":"🌐 Resto del mundo"}
 
@@ -72,27 +83,66 @@ def clean_room(v):
  if v not in ROOMS: raise ValueError("Sala no válida")
  return v
 WEB=os.path.join(os.path.dirname(__file__),"index.html")
+class _Row(dict):
+ # Fila accesible por nombre (r["name"]) y por posición (r[0]), como sqlite3.Row.
+ def __getitem__(self,k):
+  if isinstance(k,int): return list(self.values())[k]
+  return super().__getitem__(k)
+class _Cur:
+ def __init__(self,cur,lastrowid=None): self._cur=cur; self.lastrowid=lastrowid
+ @property
+ def rowcount(self): return self._cur.rowcount
+ def fetchone(self):
+  r=self._cur.fetchone(); return _Row(r) if r is not None else None
+ def fetchall(self): return [_Row(r) for r in self._cur.fetchall()]
+ def __iter__(self): return iter(self.fetchall())
+_ID_TABLES={"users","posts","albums","photos","comments","msgs","notifs","chat_msgs","chat_reports"}
+class _Pg:
+ # Adaptador mínimo: el resto del código usa SQL estilo SQLite con ? y lastrowid.
+ def __init__(self): self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=15)
+ def execute(self,sql,params=()):
+  q=sql.replace("?","%s").replace(" LIKE "," ILIKE ")
+  if q.lstrip().upper().startswith("INSERT OR IGNORE"):
+   q=re.sub(r"(?i)INSERT OR IGNORE","INSERT",q,count=1).rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
+  m=re.match(r"(?is)\s*INSERT INTO (\w+)",q); lastrowid=None
+  if m and m.group(1).lower() in _ID_TABLES and "RETURNING" not in q.upper():
+   q=q.rstrip().rstrip(";")+" RETURNING id"
+   cur=self._c.execute(q,params); row=cur.fetchone(); lastrowid=row["id"] if row else None
+   return _Cur(cur,lastrowid)
+  return _Cur(self._c.execute(q,params))
+ def executescript(self,script):
+  for stmt in script.split(";"):
+   if stmt.strip(): self._c.execute(stmt)
+ def commit(self): self._c.commit()
+ def close(self): self._c.close()
 def db():
+ if USE_PG: return _Pg()
  c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
 def init():
- c=db(); c.executescript("""
- CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT,email TEXT UNIQUE,salt TEXT,hash TEXT,bio TEXT DEFAULT '',city TEXT DEFAULT '',status TEXT DEFAULT '',photo TEXT DEFAULT '',ts INTEGER);
- CREATE TABLE IF NOT EXISTS tokens(t TEXT PRIMARY KEY,uid INTEGER,ts INTEGER);
- CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY,uid INTEGER,wall INTEGER,text TEXT,photo TEXT DEFAULT '',ts INTEGER);
- CREATE TABLE IF NOT EXISTS albums(id INTEGER PRIMARY KEY,uid INTEGER,title TEXT,ts INTEGER);
- CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY,uid INTEGER,album INTEGER,caption TEXT,photo TEXT,ts INTEGER);
- CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,kind TEXT,target INTEGER,uid INTEGER,text TEXT,ts INTEGER);
- CREATE TABLE IF NOT EXISTS likes(kind TEXT,target INTEGER,uid INTEGER,PRIMARY KEY(kind,target,uid));
- CREATE TABLE IF NOT EXISTS follows(a INTEGER,b INTEGER,PRIMARY KEY(a,b));
- CREATE TABLE IF NOT EXISTS msgs(id INTEGER PRIMARY KEY,frm INTEGER,tou INTEGER,text TEXT,ts INTEGER,read INTEGER DEFAULT 0);
- CREATE TABLE IF NOT EXISTS notifs(id INTEGER PRIMARY KEY,uid INTEGER,frm INTEGER,text TEXT,ts INTEGER,read INTEGER DEFAULT 0);
- CREATE TABLE IF NOT EXISTS chat_msgs(id INTEGER PRIMARY KEY,room TEXT,uid INTEGER,text TEXT,ts INTEGER);
- CREATE TABLE IF NOT EXISTS chat_presence(uid INTEGER PRIMARY KEY,room TEXT,ts INTEGER);
- CREATE TABLE IF NOT EXISTS chat_reports(id INTEGER PRIMARY KEY,msg INTEGER,reporter INTEGER,reason TEXT,ts INTEGER,UNIQUE(msg,reporter));
- CREATE TABLE IF NOT EXISTS blocks(a INTEGER,b INTEGER,PRIMARY KEY(a,b));
+ c=db()
+ idcol="BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY" if USE_PG else "INTEGER PRIMARY KEY"
+ big="BIGINT" if USE_PG else "INTEGER"
+ c.executescript(f"""
+ CREATE TABLE IF NOT EXISTS users(id {idcol},name TEXT,email TEXT UNIQUE,salt TEXT,hash TEXT,bio TEXT DEFAULT '',city TEXT DEFAULT '',status TEXT DEFAULT '',photo TEXT DEFAULT '',country TEXT DEFAULT 'ES',ts {big});
+ CREATE TABLE IF NOT EXISTS tokens(t TEXT PRIMARY KEY,uid {big},ts {big});
+ CREATE TABLE IF NOT EXISTS posts(id {idcol},uid {big},wall {big},text TEXT,photo TEXT DEFAULT '',ts {big});
+ CREATE TABLE IF NOT EXISTS albums(id {idcol},uid {big},title TEXT,ts {big});
+ CREATE TABLE IF NOT EXISTS photos(id {idcol},uid {big},album {big},caption TEXT,photo TEXT,ts {big});
+ CREATE TABLE IF NOT EXISTS comments(id {idcol},kind TEXT,target {big},uid {big},text TEXT,ts {big});
+ CREATE TABLE IF NOT EXISTS likes(kind TEXT,target {big},uid {big},PRIMARY KEY(kind,target,uid));
+ CREATE TABLE IF NOT EXISTS follows(a {big},b {big},PRIMARY KEY(a,b));
+ CREATE TABLE IF NOT EXISTS msgs(id {idcol},frm {big},tou {big},text TEXT,ts {big},read INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS notifs(id {idcol},uid {big},frm {big},text TEXT,ts {big},read INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS chat_msgs(id {idcol},room TEXT,uid {big},text TEXT,ts {big});
+ CREATE TABLE IF NOT EXISTS chat_presence(uid {big} PRIMARY KEY,room TEXT,ts {big});
+ CREATE TABLE IF NOT EXISTS chat_reports(id {idcol},msg {big},reporter {big},reason TEXT,ts {big},UNIQUE(msg,reporter));
+ CREATE TABLE IF NOT EXISTS blocks(a {big},b {big},PRIMARY KEY(a,b));
  """)
- cols=[r[1] for r in c.execute("PRAGMA table_info(users)")]
- if "country" not in cols: c.execute("ALTER TABLE users ADD COLUMN country TEXT DEFAULT 'ES'")
+ if USE_PG:
+  c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS country TEXT DEFAULT 'ES'")
+ else:
+  cols=[r[1] for r in c.execute("PRAGMA table_info(users)")]
+  if "country" not in cols: c.execute("ALTER TABLE users ADD COLUMN country TEXT DEFAULT 'ES'")
  c.commit(); c.close()
 def pw(salt,p): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(salt),200000).hex()
 def valid_photo(s):
@@ -120,7 +170,7 @@ class H(BaseHTTPRequestHandler):
   p=urlparse(self.path).path
   if p in ("/","/index.html") and os.path.exists(WEB):
    b=open(WEB,'rb').read(); self.send_response(200); self.send_header("Content-Type","text/html;charset=utf-8"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
-  elif p=="/health": self.sendj({"ok":True,"service":"forti","version":5,"chat":True,"game":True,"rooms":list(ROOMS)})
+  elif p=="/health": self.sendj({"ok":True,"service":"forti","version":6,"chat":True,"game":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","rooms":list(ROOMS)})
   else: self.sendj({"error":"No encontrado"},404)
  def do_POST(self):
   try:
@@ -142,7 +192,7 @@ class H(BaseHTTPRequestHandler):
     if len(name)<2 or "@" not in email or len(p)<6: raise ValueError("Revisa nombre, correo y contraseña (mínimo 6)")
     salt=secrets.token_hex(16)
     try: cur=c.execute("INSERT INTO users(name,email,salt,hash,bio,city,country,ts) VALUES(?,?,?,?,?,?,?,?)",(name,email,salt,pw(salt,p),str(d.get("bio",""))[:300],str(d.get("city",""))[:80],clean_country(d.get("country")),int(time.time()*1000)))
-    except sqlite3.IntegrityError: raise ValueError("Ese correo ya tiene cuenta")
+    except DB_INTEGRITY_ERRORS: raise ValueError("Ese correo ya tiene cuenta")
     me=cur.lastrowid; c.execute("INSERT INTO albums(uid,title,ts) VALUES(?,?,?)",(me,"Mis fotos",int(time.time()*1000)))
     t=secrets.token_urlsafe(32); c.execute("INSERT INTO tokens VALUES(?,?,?)",(hashlib.sha256(t.encode()).hexdigest(),me,int(time.time())))
     out={"token":t,"me":user_row(c,c.execute("SELECT * FROM users WHERE id=?",(me,)).fetchone())}

@@ -5,3 +5,9 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
+    envVars:
+      # Cadena de conexión Postgres persistente (Neon, pooled).
+      # sync: false = Render la pide al desplegar el Blueprint y queda
+      # guardada solo en Render, nunca en GitHub.
+      - key: DATABASE_URL
+        sync: false
