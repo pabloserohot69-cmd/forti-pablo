@@ -692,7 +692,7 @@ def clean_room(v):
 WEB=os.path.join(os.path.dirname(__file__),"index.html")
 _WEB_CACHE={}
 def web_asset():
- # v14: index en memoria, gzip nivel 9 una sola vez, ETag para 304.
+ # v15 (base v14): index en memoria, gzip nivel 9 una sola vez, ETag para 304.
  try: mt=os.path.getmtime(WEB)
  except Exception: return None
  if _WEB_CACHE.get("mt")!=mt:
@@ -750,7 +750,7 @@ class _Pg:
 def db():
  if USE_PG: return _Pg()
  c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
-# v14: conexión perezosa: acciones solo-en-memoria (callPoll, juegos) no tocan Neon.
+# v15 (base v14): conexión perezosa: acciones solo-en-memoria (callPoll, juegos) no tocan Neon.
 class _LazyDb:
  def __init__(self): self._c=None
  def _open(self):
@@ -1147,7 +1147,7 @@ class H(BaseHTTPRequestHandler):
   if pre_gz is not None and "gzip" in (self.headers.get("Accept-Encoding") or ""):
    b=pre_gz; enc="gzip"
   elif len(b)>400 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
-   b=gzip.compress(b,1); enc="gzip"  # v14: nivel 1, CPU mínima en Render free
+   b=gzip.compress(b,1); enc="gzip"  # v15 (base v14): nivel 1, CPU mínima en Render free
   self.send_response(200); self.send_header("Content-Type",ctype)
   if enc: self.send_header("Content-Encoding",enc)
   for k,v in (extra or {}).items(): self.send_header(k,v)
@@ -1183,8 +1183,8 @@ class H(BaseHTTPRequestHandler):
    if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
-   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v14').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":14,"mascot":True,"modernMobile":True,"optimized":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v15').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":15,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1320,7 +1320,7 @@ class H(BaseHTTPRequestHandler):
     x["likes"],x["comments"],x["liked"],x["reactions"],x["myReaction"],x["shares"],x["saved"]=counts(kind,r["id"])
     return x
    def enrich_many(kind,rows):
-    # v14: contadores de toda la página en 4 consultas (antes ~5 por publicación:
+    # v15 (base v14): contadores de toda la página en 4 consultas (antes ~5 por publicación:
     # un tablón de 25 hacía >100 viajes a Neon y era lo que más tardaba).
     rows=[dict(r) for r in rows]
     if not rows: return rows
@@ -2221,7 +2221,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":14,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":15,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),

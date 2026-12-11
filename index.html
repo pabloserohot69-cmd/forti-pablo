@@ -486,6 +486,34 @@ body.dark .suggestcard{background:#1d1433}
 .bottomnav{max-width:min(680px,calc(100vw - 24px))}
 .topin{min-width:0}.logo{min-width:0;white-space:nowrap}
 @media(max-width:480px){.logo{font-size:25px}.logo .mascot{width:58px;height:58px}.topicons button{width:42px;height:42px}.topicons svg{width:25px;height:25px}}
+
+/* ===== Monstruito v15: scroll táctil nativo suave (arreglo Pablo) =====
+   Causas v14: overflow-x:hidden en html/body convertía body en contenedor
+   de scroll sin inercia en WebView; .card content-visibility con alto
+   estimado 220px hacía saltar el alto al entrar en pantalla; animación
+   transform en cada hijo de .wrap; backdrop-filter en cabecera conv;
+   imágenes sin alto reservado; cabecera sticky gigante repintando.
+   Prueba táctil Chromium: deslizar desde historias daba scrollY 0 con
+   eventos scroll en .stories (overflow-x:auto vuelve overflow-y auto y
+   el carrusel se queda el gesto vertical) -> overflow-y:hidden. */
+html{overflow-x:clip;overflow-y:auto;overscroll-behavior-y:contain;scroll-behavior:auto}
+body{overflow-x:clip;overflow-y:visible;min-height:100dvh;overscroll-behavior-y:contain;touch-action:manipulation;-webkit-overflow-scrolling:touch}
+.card{content-visibility:visible;contain-intrinsic-size:none}
+.wrap>*{animation:none}
+.top{position:relative}
+.convhead{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card)}
+img,video{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+.postimg,.photoimg{aspect-ratio:4/3;height:auto;display:block;background:#e8e6f0}
+.bigava{display:block}
+.stories,.roomgrid,.suggestrow,.stickerbar{touch-action:manipulation;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:none}
+.chatbox,.pkchatmsgs,.livecomments{touch-action:manipulation;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.bottomnav{transform:translateZ(0)}
+/* conversación: una sola zona de scroll (la caja de mensajes) */
+body.inconv .top{display:none}
+body.inconv .wrap{padding-top:8px;padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 18px)}
+.convwrap{height:calc(100dvh - var(--navh) - env(safe-area-inset-bottom) - var(--kb,0px) - 26px)}
+.composer{position:static}
+@media(min-width:821px){.convwrap{height:calc(100dvh - var(--navh) - var(--kb,0px) - 40px)}}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -519,8 +547,8 @@ function applyDark(){const d=localStorage.getItem('forti_dark');document.body.cl
 function toggleDark(){const on=!document.body.classList.contains('dark');localStorage.setItem('forti_dark',on?'1':'0');applyDark()}
 
 // v13: teclado móvil sin tapar composer + tema del navegador
-function v13Viewport(){const vv=window.visualViewport;if(!vv)return;const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty('--kb',(kb>80?kb:0)+'px')}
-if(window.visualViewport){visualViewport.addEventListener('resize',v13Viewport);visualViewport.addEventListener('scroll',v13Viewport);v13Viewport()}
+function v15Viewport(){const vv=window.visualViewport;if(!vv)return;const ae=document.activeElement;const typing=ae&&/INPUT|TEXTAREA/.test(ae.tagName);const kb=typing?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;document.documentElement.style.setProperty('--kb',(kb>80?kb:0)+'px')}
+if(window.visualViewport){visualViewport.addEventListener('resize',v15Viewport);document.addEventListener('focusout',()=>setTimeout(v15Viewport,60));v15Viewport()}
 const _applyDark13=applyDark;applyDark=function(){_applyDark13();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=document.body.classList.contains('dark')?'#17102b':'#6d28d9'};applyDark();
 const COUNTRIES=[['ES','🇪🇸 España'],['MX','🇲🇽 México'],['AR','🇦🇷 Argentina'],['CO','🇨🇴 Colombia'],['CL','🇨🇱 Chile'],['PE','🇵🇪 Perú'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['UY','🇺🇾 Uruguay'],['GT','🇬🇹 Guatemala'],['CU','🇨🇺 Cuba'],['DO','🇩🇴 República Dominicana'],['HN','🇭🇳 Honduras'],['NI','🇳🇮 Nicaragua'],['SV','🇸🇻 El Salvador'],['CR','🇨🇷 Costa Rica'],['PA','🇵🇦 Panamá'],['PR','🇵🇷 Puerto Rico'],['US','🇺🇸 Estados Unidos'],['BR','🇧🇷 Brasil'],['OT','🌐 Otro país']];
 const ROOMS=[['internacional','🌍 Internacional'],['espana','🇪🇸 España'],['mexico','🇲🇽 México'],['argentina','🇦🇷 Argentina'],['colombia','🇨🇴 Colombia'],['chile','🇨🇱 Chile'],['peru','🇵🇪 Perú'],['venezuela','🇻🇪 Venezuela'],['ecuador','🇪🇨 Ecuador'],['bolivia','🇧🇴 Bolivia'],['paraguay','🇵🇾 Paraguay'],['uruguay','🇺🇾 Uruguay'],['guatemala','🇬🇹 Guatemala'],['cuba','🇨🇺 Cuba'],['dominicana','🇩🇴 Dominicana'],['honduras','🇭🇳 Honduras'],['nicaragua','🇳🇮 Nicaragua'],['salvador','🇸🇻 El Salvador'],['costarica','🇨🇷 Costa Rica'],['panama','🇵🇦 Panamá'],['puertorico','🇵🇷 Puerto Rico'],['usa','🇺🇸 EE. UU.'],['brasil','🇧🇷 Brasil'],['resto','🌐 Resto del mundo']];
@@ -1069,7 +1097,7 @@ async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver
  if(ti[2]&&unreadCache.msgs)ti[2].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.msgs}</span>`);
  if(ti[3]&&unreadCache.notifs)ti[3].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.notifs}</span>`);
 }catch(e){}}
-async function shell(html){nativeSession();$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);saveMeCache();refreshBadges();
+async function shell(html){nativeSession();document.body.classList.toggle('inconv',html.includes('convwrap'));$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);saveMeCache();refreshBadges();
  if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},30000);startCallPolling()}
 function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
  ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('poker')">🃏 Póker con amigos</a><a onclick="go('zombis')">🧟 Oleada Zombi</a><a onclick="go('encuestas')">📊 Encuestas</a><a onclick="go('quedadas')">📅 Quedadas</a><a onclick="go('ayuda')">🆘 Ayuda</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('directos')">🔴 Directos</a><a onclick="go('grupos')">👥 Grupos</a><a onclick="go('buscar')">🔎 Buscar</a><a onclick="go('guardados')">🔖 Guardados</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
@@ -2289,11 +2317,13 @@ function cycleTheme(){const cur=localStorage.getItem('onda_theme')||'';const nex
 if(localStorage.getItem('onda_bigtext'))document.body.classList.add('bigtext');
 {const _th=localStorage.getItem('onda_theme');if(_th)document.body.classList.add(_th)}
 // Tirar para actualizar (solo arriba del todo, sin frenar el scroll normal)
-(()=>{let startY=null,pulling=false;const ind=document.createElement('div');ind.id='pullRefresh';ind.textContent='↻ Suelta para actualizar';document.body.appendChild(ind);
- addEventListener('touchstart',e=>{startY=scrollY<=0?e.touches[0].clientY:null;pulling=false},{passive:true});
- addEventListener('touchmove',e=>{if(startY==null)return;const dy=e.touches[0].clientY-startY;
-  if(dy>80&&scrollY<=0){pulling=true;ind.classList.add('show')}},{passive:true});
- addEventListener('touchend',()=>{ind.classList.remove('show');if(pulling&&me&&mode=='online')go(view);startY=null;pulling=false},{passive:true})})();
+(()=>{let startY=null,startX=null,pulling=false;const ind=document.createElement('div');ind.id='pullRefresh';ind.textContent='↻ Suelta para actualizar';document.body.appendChild(ind);
+ addEventListener('touchstart',e=>{const t=e.target;const own=t.closest&&t.closest('.chatbox,.stories,.roomgrid,.suggestrow,.stickerbar,.pkchatmsgs,.livecomments,input,textarea,select,canvas,#zombieJoy,#joyBase,.overlay,.bottomnav');
+  startY=(!own&&!document.body.classList.contains('inconv')&&scrollY<=0)?e.touches[0].clientY:null;startX=e.touches[0].clientX;pulling=false},{passive:true});
+ addEventListener('touchmove',e=>{if(startY==null)return;const dy=e.touches[0].clientY-startY,dx=Math.abs(e.touches[0].clientX-startX);
+  if(dy>90&&dx<40&&scrollY<=0){pulling=true;ind.classList.add('show')}else if(dy<40){pulling=false;ind.classList.remove('show')}},{passive:true});
+ addEventListener('touchend',()=>{ind.classList.remove('show');if(pulling&&me&&mode=='online')go(view);startY=null;pulling=false},{passive:true});
+ addEventListener('touchcancel',()=>{ind.classList.remove('show');startY=null;pulling=false},{passive:true})})();
 async function loadSuggestions(){const el=document.getElementById('suggestBox');if(!el||mode!='online')return;
  try{const r=await api('people',{q:''});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
   if(!list.length){el.innerHTML='';return}
