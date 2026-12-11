@@ -514,6 +514,19 @@ body.inconv .wrap{padding-top:8px;padding-bottom:calc(var(--navh) + env(safe-are
 .convwrap{height:calc(100dvh - var(--navh) - env(safe-area-inset-bottom) - var(--kb,0px) - 26px)}
 .composer{position:static}
 @media(min-width:821px){.convwrap{height:calc(100dvh - var(--navh) - var(--kb,0px) - 40px)}}
+
+/* v18 directos: vista previa, controles, invitados */
+.liveempty{border:1.5px dashed #cbb8f2;border-radius:20px;padding:28px 16px;text-align:center;background:#faf7ff;margin:10px 0}
+body.dark .liveempty{background:#1d1433}
+.livecontrols{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.livecontrols .btn,.livecontrols .btn2{flex:1 1 44%;min-height:52px}
+.livecontrols .btn:disabled{opacity:.45}
+.livejoin{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.livejoin input{flex:1 1 180px;margin:0}.livejoin .btn2{min-height:52px}
+.livebadge{position:absolute;left:10px;bottom:10px;max-width:86%;background:rgba(20,9,43,.72);color:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
+.livevid.mirror,.livepip.mirror{transform:scaleX(-1)}
+.livepip{position:absolute;right:10px;top:10px;width:104px;height:140px;object-fit:cover;border-radius:16px;border:2px solid #ffffffaa;background:#000;z-index:3}
+.liveguests{position:absolute;left:10px;top:10px;display:flex;gap:8px;z-index:3}.liveguests video{width:92px;height:124px;object-fit:cover;border-radius:16px;border:2px solid #ffffffaa;background:#000}
+.livepeople,.liverequests{margin:10px 0;line-height:1.7}.liveperson{display:inline-block;background:#f3edfb;border-radius:999px;padding:4px 10px;margin:2px}
+body.dark .liveperson{background:#2e2150}.liveperson button{border:0;background:transparent;cursor:pointer;font-weight:900}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2070,8 +2083,13 @@ function mediaError(e,video){
  if(e&&e.name=='NotFoundError')return video?'No se encontró cámara o micrófono en este dispositivo.':'No se encontró micrófono en este dispositivo.';
  if(e&&e.name=='NotReadableError')return 'La cámara o el micrófono están ocupados por otra app. Ciérrala y vuelve a intentarlo.';
  return 'No se pudo acceder a '+(video?'la cámara':'el micrófono')+': '+((e&&e.message)||e)}
-async function getMedia(video){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw mediaError(null,video);
- try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false})}catch(e){throw mediaError(e,video)}}
+async function getMedia(video,facing){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw mediaError(null,video);
+ if(!window.isSecureContext)throw 'La cámara necesita un origen seguro. Actualiza Monstruito a la última APK o abre la web con https.';
+ const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+ try{return await navigator.mediaDevices.getUserMedia({audio,video:video?{facingMode:{ideal:facing||'user'},width:{ideal:720},height:{ideal:1280},frameRate:{ideal:30,max:30}}:false})}
+ catch(e){if(e&&(e.name=='OverconstrainedError'||e.name=='ConstraintNotSatisfiedError')){
+   try{return await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:facing||'user'}:false})}catch(e2){throw mediaError(e2,video)}}
+  throw mediaError(e,video)}}
 function newPC(onIce,onTrack){const pc=new RTCPeerConnection(RTC_CFG);
  pc.onicecandidate=e=>{if(e.candidate)onIce(e.candidate.toJSON?e.candidate.toJSON():e.candidate)};
  pc.ontrack=e=>{if(e.streams&&e.streams[0])onTrack(e.streams[0])};
@@ -2169,78 +2187,223 @@ function startCallPolling(){if(callPollTimer)return;callPollTimer=1;
  (async()=>{while(callPollTimer&&me&&mode!='local'){await callPollOnce()}})()}
 function stopCallPolling(){if(callPollTimer){clearInterval(callPollTimer);callPollTimer=null}}
 
-// ---- Monstruito v10: directos WebRTC mesh (poca gente, sin servidor de vídeo) ----
-let liveS=null,liveCache=[];
+// ---- Monstruito v18: directos reales con vista previa, invitados y mesh ----
+let liveS=null,liveCache=[],livePreview=null;
+const LIVE_MAX=8;
+function liveCount(l){return l?(l.viewerCount!==undefined?l.viewerCount:(Array.isArray(l.viewers)?l.viewers.length:(+l.viewers||0))):0}
+function livePeople(l){return l&&Array.isArray(l.viewers)?l.viewers:[]}
 async function liveView(){view='directos';let lives=[],errMsg='';
  if(mode=='local')errMsg='Los directos necesitan el modo online, para que otra gente pueda verte. Actívalo en Ajustes > Conexión.';
  else{try{lives=(await api('liveList')).lives||[]}catch(e){errMsg=String(e)}}
  liveCache=lives;
  shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>🔴 Directos</h2>
- <p class="muted">El directo va de móvil a móvil, sin servidor de vídeo: va bien con poca gente (unas 2-5 personas). Con más espectadores puede cortarse.</p>
+ <p class="muted">Primero verás tu cara en vista previa. Al emitir, otra gente podrá unirse desde esta lista o con tu código. Directo de móvil a móvil: máximo ${LIVE_MAX} espectadores, va mejor con 2-5.</p>
  ${errMsg?err(errMsg):''}
- <input id="liveTitle" placeholder="Título de tu directo (ej. Cocinando en directo)" maxlength="80">
- <button class="btn" style="width:100%" onclick="startLive()">🔴 Emitir con mi cámara</button></div>
+ <input id="liveTitle" placeholder="Título de tu directo (ej. Hablando un rato)" maxlength="80" value="${esc(livePreview?livePreview.title:'')}">
+ <div id="livePreviewBox">${livePreview?livePreviewHtml():'<div class="liveempty">📷 Pulsa «Probar mi cámara» y comprueba que se ve tu cara antes de emitir.</div>'}</div>
+ <div class="livecontrols">
+  <button class="btn" onclick="livePrepare()">${livePreview?'📷 Cámara lista':'📷 Probar mi cámara'}</button>
+  <button class="btn" ${livePreview?'':'disabled'} onclick="startLive()">🔴 Empezar directo</button>
+ </div>
+ <div class="livejoin"><input id="liveCode" placeholder="Código del directo (ej. A1B2C3D4)" maxlength="16" autocomplete="off"><button class="btn2" onclick="joinLiveCode()">Unirme con código</button>
+ <button class="btn2" onclick="liveView()">↻ Actualizar lista</button></div></div>
  ${lives.length?lives.map(l=>`<div class="card"><span class="livedot">EN DIRECTO</span>
   <h3 style="margin:8px 0 2px">${esc(l.title||'Directo')}</h3>
-  <div class="muted">${esc(l.hostName||'')} · 👁️ ${l.viewers||0} espectadores</div>
-  <button class="btn" style="width:100%;margin-top:8px" onclick="joinLiveById(${l.id})">${l.host==me.id?'Volver a mi directo':'Entrar a verlo'}</button></div>`).join('')
- :'<div class="card">Ahora mismo no hay nadie en directo. Empieza tú 👆</div>'}
- </div></div>`)}
-async function startLive(){
+  <div class="muted">${esc(l.hostName||'')} · 👁️ ${liveCount(l)}/${l.maxViewers||LIVE_MAX} espectadores · código <b>${esc(l.id)}</b></div>
+  ${livePeople(l).length?`<div class="muted">Dentro: ${livePeople(l).map(v=>esc(v.name||'')).join(', ')}</div>`:''}
+  <button class="btn" style="width:100%;margin-top:8px" onclick="joinLiveById('${esc(l.id)}')">${l.host==me.id?'Volver a mi directo':'▶ Entrar a verlo'}</button></div>`).join('')
+ :'<div class="card">Ahora mismo no hay nadie en directo. Empieza tú 👆 o pide el código a un amigo.</div>'}
+ </div></div>`);
+ attachLivePreview()}
+function livePreviewHtml(){return `<div class="livewrap"><video class="livevid ${livePreview.facing=='user'?'mirror':''}" id="livePreviewVideo" autoplay playsinline muted></video>
+ <div class="livebadge">Vista previa · todavía no estás en directo</div></div>
+ <div class="livecontrols">
+ <button class="btn2" onclick="liveFlip(true)">🔄 Girar cámara</button>
+ <button class="btn2" onclick="liveToggleMute(true)">${livePreview.muted?'🔇 Silenciado':'🎤 Micrófono'}</button>
+ <button class="btn2" onclick="liveToggleCam(true)">${livePreview.camOff?'🚫 Cámara apagada':'🎥 Cámara'}</button>
+ <button class="btn2" onclick="liveCancelPreview()">Cancelar</button></div>`}
+function attachLivePreview(){const v=$('#livePreviewVideo');if(v&&livePreview&&v.srcObject!==livePreview.stream){v.srcObject=livePreview.stream;v.play().catch(()=>{})}}
+async function livePrepare(){
  if(mode=='local'){alert('Los directos necesitan el modo online. Actívalo en Ajustes > Conexión.');return}
+ if(livePreview){attachLivePreview();return}
  const title=($('#liveTitle')?$('#liveTitle').value.trim():'')||('Directo de '+me.name);
- let stream=null;
- try{stream=await getMedia(true);
-  const r=await api('liveCreate',{title});const live=r.live||r;
-  liveS={id:live.id!==undefined?live.id:live,title:live.title||title,host:me.id,hostName:me.name,isHost:true,
-   stream,pc:null,pcs:{},iceQ:{},remoteIce:[],remoteStream:null,timers:[],seenC:new Set(),seenR:new Set(),
-   lastCounts:{},firstState:true,viewers:0,stateBusy:false,sigBusy:false};
-  liveRoom();
- }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());alert(e)}}
+ try{const stream=await getMedia(true,'user');
+  if(!stream.getVideoTracks().length){stream.getTracks().forEach(t=>t.stop());throw 'No se encontró una cámara usable en este móvil.'}
+  livePreview={stream,title,facing:'user',muted:false,camOff:false};liveView();
+ }catch(e){alert(e)}}
+function liveCancelPreview(){if(livePreview){livePreview.stream.getTracks().forEach(t=>t.stop());livePreview=null}liveView()}
+function liveLocalState(){return liveS&&liveS.stream?liveS:livePreview}
+function liveToggleMute(preview){const st=liveLocalState();if(!st||!st.stream)return;st.muted=!st.muted;
+ st.stream.getAudioTracks().forEach(t=>t.enabled=!st.muted);if(preview)liveView();else liveRoomRefreshControls()}
+function liveToggleCam(preview){const st=liveLocalState();if(!st||!st.stream)return;st.camOff=!st.camOff;
+ st.stream.getVideoTracks().forEach(t=>t.enabled=!st.camOff);if(preview)liveView();else{attachLiveVideo();liveRoomRefreshControls()}}
+async function liveFlip(preview){const st=liveLocalState();if(!st||!st.stream)return;
+ const next=st.facing=='environment'?'user':'environment';
+ try{const ns=await getMedia(true,next);const old=st.stream;
+  ns.getAudioTracks().forEach(t=>t.enabled=!st.muted);ns.getVideoTracks().forEach(t=>t.enabled=!st.camOff);
+  st.stream=ns;st.facing=next;
+  // sustituir pistas en todas las conexiones ya abiertas (sin cortar el directo)
+  const pcs=[];if(liveS){Object.values(liveS.pcs||{}).forEach(p=>pcs.push(p));Object.values(liveS.speakerPcs||{}).forEach(p=>pcs.push(p))}
+  for(const pc of pcs)for(const sender of pc.getSenders()){const tr=ns.getTracks().find(t=>t.kind==sender.track?.kind);if(tr)await sender.replaceTrack(tr).catch(()=>{})}
+  old.getTracks().forEach(t=>t.stop());
+  if(preview)liveView();else{attachLiveVideo();liveRoomRefreshControls()}
+ }catch(e){alert('No se pudo girar la cámara: '+e)}}
+async function startLive(){
+ if(!livePreview){await livePrepare();if(!livePreview)return}
+ const title=($('#liveTitle')?$('#liveTitle').value.trim():'')||livePreview.title||('Directo de '+me.name);
+ try{const r=await api('liveCreate',{title});const live=r.state||r;
+  liveS={id:live.id||r.live,title:live.title||title,host:me.id,hostName:me.name,isHost:true,
+   stream:livePreview.stream,facing:livePreview.facing,muted:livePreview.muted,camOff:livePreview.camOff,
+   pc:null,pcs:{},guestPcs:{},speakerPcs:{},guestStreams:{},iceQ:{},remoteIce:[],remoteStream:null,
+   timers:[],seenC:new Set(),seenR:new Set(),lastCounts:{},firstState:true,viewers:0,people:[],requests:[],speakers:[],
+   isSpeaker:false,speakRequested:false,status:'Estás en directo. Comparte el código para que se una gente.',stateBusy:false,sigBusy:false,reconnects:0};
+  livePreview=null;liveRoom();
+ }catch(e){alert('Tu cámara funciona, pero no se pudo crear el directo: '+e+'\nLa vista previa sigue abierta para reintentar.')}}
+async function joinLiveCode(){const c=($('#liveCode')?$('#liveCode').value.trim().toUpperCase():'');
+ if(!c){alert('Escribe el código del directo.');return}joinLiveById(c)}
 async function joinLiveById(id){
  if(mode=='local'){alert('Los directos necesitan el modo online. Actívalo en Ajustes > Conexión.');return}
  const l=liveCache.find(x=>x.id==id)||{id};
- if(l.host==me.id){alert('Ese directo es tuyo y ya está abierto en otro sitio. Termínalo allí o espera a que se cierre.');return}
- try{await api('liveJoin',{live:id});
-  liveS={id,title:l.title||'Directo',host:l.host,hostName:l.hostName||'',isHost:false,stream:null,pc:null,pcs:{},
-   iceQ:{},remoteIce:[],remoteStream:null,timers:[],seenC:new Set(),seenR:new Set(),lastCounts:{},
-   firstState:true,viewers:l.viewers||0,stateBusy:false,sigBusy:false};
+ if(l.host==me.id&&liveS&&liveS.id==id){liveRoom();return}
+ if(l.host==me.id){alert('Ese directo es tuyo pero esta pestaña no tiene tu cámara. Termínalo o espera a que caduque y crea uno nuevo con vista previa.');return}
+ try{const r=await api('liveJoin',{live:id});const live=r.state||l;
+  liveS={id,title:live.title||l.title||'Directo',host:live.host||l.host,hostName:live.hostName||l.hostName||'',isHost:false,
+   stream:null,facing:'user',muted:false,camOff:false,pc:null,pcs:{},guestPcs:{},speakerPcs:{},guestStreams:{},
+   iceQ:{},remoteIce:[],remoteStream:null,timers:[],seenC:new Set(),seenR:new Set(),lastCounts:{},firstState:true,
+   viewers:liveCount(live),people:livePeople(live),requests:[],speakers:live.speakers||[],isSpeaker:false,speakRequested:false,
+   status:'Conectando con el anfitrión…',stateBusy:false,sigBusy:false,reconnects:0};
   liveRoom();await liveViewerOffer();
  }catch(e){alert(e);liveCleanup(false)}}
+function liveInviteText(){return '🔴 Ven a mi directo en Monstruito: «'+liveS.title+'». Entra en Directos y usa el código '+liveS.id+' o abre '+DEFAULT_SERVER+'/?screen=directos'}
+async function liveShare(){await shareText(liveInviteText(),DEFAULT_SERVER+'/?screen=directos')}
+function liveControlsHtml(){
+ if(!liveS)return'';
+ let h='<div class="livecontrols">';
+ if(liveS.isHost||liveS.isSpeaker){
+  h+=`<button class="btn2" onclick="liveFlip(false)">🔄 Girar</button>
+  <button class="btn2" onclick="liveToggleMute(false)">${liveS.muted?'🔇 Silenciado':'🎤 Micrófono'}</button>
+  <button class="btn2" onclick="liveToggleCam(false)">${liveS.camOff?'🚫 Cámara apagada':'🎥 Cámara'}</button>`;
+ }
+ if(liveS.isHost)h+=`<button class="btn2" onclick="liveShare()">📲 Invitar gente</button>`;
+ else if(!liveS.isSpeaker)h+=`<button class="btn2" onclick="liveRequestSpeak()">${liveS.speakRequested?'✋ Petición enviada':'✋ Pedir subir a hablar'}</button>`;
+ else h+=`<button class="btn2" onclick="liveStopSpeaking()">⬇ Dejar de hablar</button>`;
+ if(!liveS.isHost)h+=`<button class="btn2" onclick="liveReconnect()">↻ Reconectar vídeo</button>`;
+ return h+'</div>'}
+function livePeopleHtml(){
+ if(!liveS)return'';
+ const req=liveS.isHost&&liveS.requests.length?`<div class="liverequests"><b>✋ Quieren subir a hablar</b>${liveS.requests.map(r=>`<div class="convrow">${avatar({id:r.uid,name:r.name,photo:r.photo})}<div class="grow"><b>${esc(r.name||'')}</b></div><button class="btn2" onclick="liveSpeakDecision(${r.uid},true)">Aceptar</button><button class="btn2" onclick="liveSpeakDecision(${r.uid},false)">No</button></div>`).join('')}</div>`:'';
+ const people=liveS.people.length?liveS.people.map(v=>`<span class="liveperson">${esc(v.name||'')}${liveS.speakers.includes(v.uid)?' 🎤':''}${liveS.isHost?` <button aria-label="Expulsar a ${esc(v.name||'')}" onclick="liveKick(${v.uid})">✖</button>`:''}</span>`).join(' '):'<span class="muted">Todavía no hay espectadores.</span>';
+ return req+`<div class="livepeople"><b>👁️ ${liveS.viewers} espectadores:</b> ${people}</div>`}
 function liveRoom(){view='directos';
  shell(`<div class="cols">${side()}<div><div class="card">
  <span class="livedot">EN DIRECTO</span> <b>${esc(liveS.title)}</b>
- <div class="muted">${esc(liveS.hostName||'')} · 👁️ <span id="liveViewers">${liveS.viewers||0}</span> espectadores</div>
- <div class="livewrap" style="margin-top:10px"><video class="livevid" id="liveVideo" autoplay playsinline ${liveS.isHost?'muted':''}></video>
- <div class="floatlayer" id="floatLayer"></div></div>
+ <div class="muted">${esc(liveS.hostName||'')} · código <b>${esc(liveS.id)}</b> · 👁️ <span id="liveViewers">${liveS.viewers||0}</span>/${LIVE_MAX} espectadores</div>
+ <div class="livewrap" style="margin-top:10px">
+  <video class="livevid" id="liveVideo" autoplay playsinline ${liveS.isHost?'muted':''}></video>
+  ${!liveS.isHost?'<video class="livepip" id="liveSelfVideo" autoplay playsinline muted style="display:none"></video>':''}
+  <div id="liveGuests" class="liveguests"></div>
+  <div class="livebadge" id="liveStatus">${esc(liveS.status||'')}</div>
+  <div class="floatlayer" id="floatLayer"></div></div>
+ <div id="liveControls">${liveControlsHtml()}</div>
+ <div id="livePeople">${livePeopleHtml()}</div>
  <div class="livereacts">${['❤️','😂','👏','🔥'].map(e=>`<button aria-label="Reacción ${e}" onclick="liveReact('${e}')">${e}</button>`).join('')}</div>
  <div class="livecomments" id="liveComments"></div>
  <div class="composer"><input id="liveText" placeholder="Comenta en el directo…" maxlength="300" autocomplete="off" enterkeyhint="send" onkeydown="if(event.key=='Enter')liveSendComment()">
  <button class="sendbtn" onclick="liveSendComment()" aria-label="Enviar comentario">➤</button></div>
  <button class="btn" style="width:100%" onclick="endLiveBtn()">${liveS.isHost?'⏹ Terminar directo':'Salir del directo'}</button>
- <p class="muted">Directo de móvil a móvil: va bien con poca gente (unas 2-5 personas).</p>
+ <p class="muted">Vídeo de móvil a móvil (WebRTC con STUN, sin servidor TURN): con redes/NAT muy estrictas puede no conectar; prueba con wifi. Máximo ${LIVE_MAX} espectadores y 2 invitados hablando.</p>
  </div></div></div>`);
- attachLiveVideo();
- liveS.timers.push(setInterval(liveStatePoll,1000),setInterval(liveSignalPoll,1000));
- liveStatePoll();liveSignalPoll()}
+ attachLiveVideo();attachGuestVideos();
+ if(!liveS.timers.length){liveS.timers.push(setInterval(liveStatePoll,1000),setInterval(liveSignalPoll,700));liveStatePoll();liveSignalPoll()}}
+function liveRoomRefreshControls(){const c=$('#liveControls');if(c)c.innerHTML=liveControlsHtml();
+ const p=$('#livePeople');if(p)p.innerHTML=livePeopleHtml();
+ const st=$('#liveStatus');if(st)st.textContent=liveS.status||''}
 function attachLiveVideo(){const v=$('#liveVideo');if(!v||!liveS)return;
  const st=liveS.isHost?liveS.stream:liveS.remoteStream;
- if(st&&v.srcObject!==st)v.srcObject=st}
-function liveSignalTo(to,signal){if(!liveS||to===undefined||to===null)return;
- api('liveSignal',{live:liveS.id,to,signal}).catch(()=>{})}
+ v.classList.toggle('mirror',liveS.isHost&&liveS.facing=='user');
+ if(st&&v.srcObject!==st)v.srcObject=st;
+ if(st)v.play().catch(()=>{liveS.status='Toca el vídeo para reproducirlo.';liveRoomRefreshControls()});
+ const self=$('#liveSelfVideo');
+ if(self){if(liveS.isSpeaker&&liveS.stream){self.style.display='block';self.classList.toggle('mirror',liveS.facing=='user');
+   if(self.srcObject!==liveS.stream)self.srcObject=liveS.stream;self.play().catch(()=>{})}else self.style.display='none'}}
+function attachGuestVideos(){const box=$('#liveGuests');if(!box||!liveS)return;
+ for(const [uid,st] of Object.entries(liveS.guestStreams)){
+  let v=box.querySelector(`video[data-guest="${uid}"]`);
+  if(!v){v=document.createElement('video');v.dataset.guest=uid;v.autoplay=true;v.playsInline=true;box.appendChild(v)}
+  if(v.srcObject!==st)v.srcObject=st;v.play().catch(()=>{})}
+ [...box.querySelectorAll('video')].forEach(v=>{if(!liveS.guestStreams[v.dataset.guest])v.remove()})}
+function liveSignalTo(to,signal){if(!liveS||to===undefined||to===null)return Promise.resolve();
+ return api('liveSignal',{live:liveS.id,to,signal}).catch(()=>{})}
+function livePcEvents(pc,label){pc.onconnectionstatechange=()=>{
+ if(!liveS)return;
+ if(pc.connectionState=='connected'){liveS.status=liveS.isHost?'Estás en directo. Comparte el código para que se una gente.':'Conectado al directo ✔';liveS.reconnects=0}
+ else if(pc.connectionState=='disconnected')liveS.status='Conexión inestable… intentando seguir.';
+ else if(pc.connectionState=='failed'){liveS.status='No se pudo conectar el vídeo (red/NAT sin TURN). Prueba con wifi u otra red.';
+  if(!liveS.isHost&&label=='host'&&liveS.reconnects<2){liveS.reconnects++;setTimeout(()=>{if(liveS)liveReconnect()},1500)}}
+ liveRoomRefreshControls()};return pc}
 async function liveViewerOffer(){
- const pc=newPC(c=>liveSignalTo(liveS.host,{kind:'ice',candidate:c}),
-  st=>{if(liveS){liveS.remoteStream=st;attachLiveVideo()}});
+ if(liveS.pc)try{liveS.pc.close()}catch(e){}
+ const pc=livePcEvents(newPC(c=>liveSignalTo(liveS.host,{kind:'ice',candidate:c}),
+  st=>{if(liveS){liveS.remoteStream=st;liveS.status='Conectado al directo ✔';attachLiveVideo();liveRoomRefreshControls()}}),'host');
  liveS.pc=pc;
  pc.addTransceiver('video',{direction:'recvonly'});pc.addTransceiver('audio',{direction:'recvonly'});
  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
  await api('liveSignal',{live:liveS.id,to:liveS.host,signal:{kind:'offer',desc:{type:offer.type,sdp:offer.sdp}}})}
+async function liveReconnect(){if(!liveS||liveS.isHost)return;liveS.status='Reconectando vídeo…';liveRoomRefreshControls();
+ try{await liveViewerOffer()}catch(e){liveS.status='No se pudo reconectar: '+e;liveRoomRefreshControls()}}
+async function liveRequestSpeak(){if(!liveS)return;
+ try{await api('liveRequestSpeak',{live:liveS.id});liveS.speakRequested=true;liveS.status='Petición enviada al anfitrión ✋';liveRoomRefreshControls()}
+ catch(e){alert(e)}}
+async function liveSpeakDecision(uid,accept){try{const r=await api('liveSpeakDecision',{live:liveS.id,uid,accept});
+ liveS.requests=liveS.requests.filter(x=>x.uid!=uid);liveS.speakers=(r.state&&r.state.speakers)||liveS.speakers;liveRoomRefreshControls();liveStatePoll()}catch(e){alert(e)}}
+async function liveKick(uid){if(!confirm('¿Expulsar a esta persona del directo?'))return;
+ try{await api('liveKick',{live:liveS.id,uid});liveS.people=liveS.people.filter(x=>x.uid!=uid);liveS.viewers=liveS.people.length;
+  if(liveS.pcs[uid]){try{liveS.pcs[uid].close()}catch(e){}delete liveS.pcs[uid]}
+  if(liveS.guestPcs[uid]){try{liveS.guestPcs[uid].close()}catch(e){}delete liveS.guestPcs[uid];delete liveS.guestStreams[uid];attachGuestVideos()}
+  liveRoomRefreshControls()}catch(e){alert(e)}}
+async function liveBecomeSpeaker(){
+ if(!liveS||liveS.isSpeaker)return;
+ try{liveS.stream=await getMedia(true,'user');liveS.facing='user';liveS.muted=false;liveS.camOff=false;liveS.isSpeaker=true;liveS.speakRequested=false;
+  liveS.status='Ya estás hablando en el directo 🎤';attachLiveVideo();liveRoomRefreshControls();await livePublishToAll();
+ }catch(e){liveS.isSpeaker=false;alert('El anfitrión te aceptó, pero no se pudo abrir tu cámara/micrófono: '+e);
+  api('liveSpeakDecision',{live:liveS.id,uid:me.id,accept:false}).catch(()=>{})}}
+async function livePublishTo(to){
+ if(!liveS||!liveS.isSpeaker||!liveS.stream||to==me.id||liveS.speakerPcs[to])return;
+ const pc=livePcEvents(newPC(c=>liveSignalTo(to,{kind:'guest-ice',candidate:c}),()=>{}),'guest');
+ liveS.speakerPcs[to]=pc;liveS.stream.getTracks().forEach(t=>pc.addTrack(t,liveS.stream));
+ const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+ await liveSignalTo(to,{kind:'guest-offer',desc:{type:offer.type,sdp:offer.sdp}})}
+async function livePublishToAll(){if(!liveS||!liveS.isSpeaker)return;
+ const targets=new Set([liveS.host,...liveS.people.map(v=>v.uid)]);targets.delete(me.id);
+ for(const to of targets)await livePublishTo(to).catch(()=>{})}
+function liveStopSpeaking(){if(!liveS)return;
+ Object.values(liveS.speakerPcs||{}).forEach(pc=>{try{pc.close()}catch(e){}});liveS.speakerPcs={};
+ if(liveS.stream&&!liveS.isHost){liveS.stream.getTracks().forEach(t=>t.stop());liveS.stream=null}
+ liveS.isSpeaker=false;liveS.speakRequested=false;liveS.status='Has dejado de hablar. Sigues como espectador.';api('liveSpeakDecision',{live:liveS.id,uid:me.id,accept:false}).catch(()=>{});
+ attachLiveVideo();liveRoomRefreshControls()}
 async function handleLiveSignal(from,sig){if(!liveS||!sig)return;sig=parseMaybe(sig);
+ if(sig.kind=='guest-offer'){
+  if(liveS.guestPcs[from])try{liveS.guestPcs[from].close()}catch(e){}
+  const pc=livePcEvents(newPC(c=>liveSignalTo(from,{kind:'guest-ice',candidate:c}),
+   st=>{if(liveS){liveS.guestStreams[from]=st;attachGuestVideos()}}),'guest');
+  liveS.guestPcs[from]=pc;
+  await pc.setRemoteDescription(sig.desc).catch(()=>{});
+  for(const c of (liveS.iceQ['g'+from]||[]))await pc.addIceCandidate(parseMaybe(c)).catch(()=>{});
+  liveS.iceQ['g'+from]=[];
+  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+  liveSignalTo(from,{kind:'guest-answer',desc:{type:ans.type,sdp:ans.sdp}});return}
+ if(sig.kind=='guest-answer'){const pc=liveS.speakerPcs[from];
+  if(pc){await pc.setRemoteDescription(sig.desc).catch(()=>{});
+   for(const c of (liveS.iceQ['s'+from]||[]))await pc.addIceCandidate(parseMaybe(c)).catch(()=>{});liveS.iceQ['s'+from]=[]}return}
+ if(sig.kind=='guest-ice'){
+  const pc=liveS.speakerPcs[from]||liveS.guestPcs[from];
+  if(pc&&pc.remoteDescription)await pc.addIceCandidate(parseMaybe(sig.candidate)).catch(()=>{});
+  else{const k=(liveS.speakerPcs[from]?'s':'g')+from;(liveS.iceQ[k]=liveS.iceQ[k]||[]).push(sig.candidate)}return}
  if(liveS.isHost){
   if(sig.kind=='offer'){
    if(liveS.pcs[from])try{liveS.pcs[from].close()}catch(e){}
-   const pc=newPC(c=>liveSignalTo(from,{kind:'ice',candidate:c}),()=>{});
+   const pc=livePcEvents(newPC(c=>liveSignalTo(from,{kind:'ice',candidate:c}),()=>{}),'viewer');
    liveS.pcs[from]=pc;
    if(liveS.stream)liveS.stream.getTracks().forEach(t=>pc.addTrack(t,liveS.stream));
    await pc.setRemoteDescription(sig.desc).catch(()=>{});
@@ -2261,7 +2424,15 @@ async function handleLiveSignal(from,sig){if(!liveS||!sig)return;sig=parseMaybe(
    else liveS.remoteIce.push(sig.candidate)}}}
 async function liveSignalPoll(){if(!liveS||liveS.sigBusy)return;liveS.sigBusy=true;
  try{const r=await api('livePoll',{live:liveS.id});
-  for(const ev of (r.events||[]))await handleLiveSignal(ev.from,ev.signal)}
+  for(const ev of (r.events||[])){
+   if(ev.type=='signal')await handleLiveSignal(ev.from,ev.signal);
+   else if(ev.type=='viewer-joined'){liveS.status=(ev.uname||'Alguien')+' se ha unido al directo 👋';liveRoomRefreshControls();liveStatePoll()}
+   else if(ev.type=='viewer-left'){liveStatePoll()}
+   else if(ev.type=='speak-request'){liveS.status=(ev.uname||'Alguien')+' quiere subir a hablar ✋';liveRoomRefreshControls();liveStatePoll()}
+   else if(ev.type=='speak-decision'){if(ev.accept)await liveBecomeSpeaker();
+    else{liveS.speakRequested=false;if(liveS.isSpeaker)liveStopSpeaking();liveS.status='El anfitrión no te ha subido a hablar.';liveRoomRefreshControls()}}
+   else if(ev.type=='kicked'){alert('El anfitrión te ha expulsado del directo.');liveCleanup(false);liveView();return}
+   else if(ev.type=='end'&&!liveS.isHost){alert('El directo ha terminado.');liveCleanup(false);liveView();return}}}
  catch(e){}finally{if(liveS)liveS.sigBusy=false}}
 function spawnFloat(emoji){const layer=$('#floatLayer');if(!layer)return;
  const el=document.createElement('span');el.className='floatr';el.textContent=emoji;
@@ -2269,29 +2440,27 @@ function spawnFloat(emoji){const layer=$('#floatLayer');if(!layer)return;
  setTimeout(()=>el.remove(),2700)}
 async function liveStatePoll(){if(!liveS||liveS.stateBusy)return;liveS.stateBusy=true;
  try{const r=await api('liveState',{live:liveS.id});if(!liveS)return;
-  const live=r.live||{};
-  if(live.viewers!==undefined){liveS.viewers=live.viewers;const el=$('#liveViewers');if(el)el.textContent=live.viewers}
+  const live=r.state||r;
+  liveS.viewers=liveCount(live);liveS.people=livePeople(live);
+  liveS.requests=live.speakRequests||[];liveS.speakers=live.speakers||[];
+  const el=$('#liveViewers');if(el)el.textContent=liveS.viewers;
+  liveRoomRefreshControls();
+  if(liveS.isSpeaker)livePublishToAll();
   const box=$('#liveComments');
-  for(const c of (r.comments||[])){const key=c.id!==undefined?'c'+c.id:(c.ts+'|'+c.uid+'|'+c.text);
+  for(const c of (live.comments||r.comments||[])){const key=c.seq!==undefined?'c'+c.seq:(c.ts+'|'+c.uid+'|'+c.text);
    if(liveS.seenC.has(key))continue;liveS.seenC.add(key);
    if(box)box.insertAdjacentHTML('beforeend',`<div class="lc"><b>${esc(c.uname||c.name||'')}</b> ${esc(c.text||'')}</div>`)}
-  if(box&&r.comments&&r.comments.length)box.scrollTop=box.scrollHeight;
-  const reacts=r.reactions;
-  if(Array.isArray(reacts)){for(const x of reacts){
-    const key=x.id!==undefined?'r'+x.id:(x.ts+'|'+x.uid+'|'+(x.reaction||x.emoji));
-    if(liveS.seenR.has(key))continue;liveS.seenR.add(key);
-    if(!liveS.firstState&&x.uid!=me.id)spawnFloat(x.reaction||x.emoji||'❤️')}}
-  else if(reacts&&typeof reacts=='object'){
-   for(const k of Object.keys(reacts)){const n=+reacts[k]||0;const prev=liveS.lastCounts[k]||0;
-    if(!liveS.firstState&&n>prev)for(let i=0;i<Math.min(n-prev,5);i++)spawnFloat(k);
-    liveS.lastCounts[k]=n}}
+  if(box&&(live.comments||[]).length)box.scrollTop=box.scrollHeight;
+  for(const x of (live.reactions||[])){
+   const key=x.seq!==undefined?'r'+x.seq:(x.ts+'|'+x.uid+'|'+x.reaction);
+   if(liveS.seenR.has(key))continue;liveS.seenR.add(key);
+   if(!liveS.firstState&&x.uid!=me.id)spawnFloat(x.reaction||'❤️')}
   liveS.firstState=false;
   if(live.active===false&&!liveS.isHost){alert('El directo ha terminado.');liveCleanup(false);liveView()}
  }catch(e){}finally{if(liveS)liveS.stateBusy=false}}
 async function liveSendComment(){const inp=$('#liveText');if(!inp||!liveS)return;const text=inp.value.trim();if(!text)return;
  inp.value='';try{await api('liveComment',{live:liveS.id,text});liveStatePoll()}catch(e){inp.value=text;alert(e)}}
 async function liveReact(emoji){if(!liveS)return;spawnFloat(emoji);
- liveS.lastCounts[emoji]=(liveS.lastCounts[emoji]||0)+1;
  try{await api('liveReact',{live:liveS.id,reaction:emoji})}catch(e){alert(e)}}
 async function endLiveBtn(){if(!liveS)return;
  if(liveS.isHost&&!confirm('¿Terminar tu directo?'))return;
@@ -2300,11 +2469,10 @@ async function endLiveBtn(){if(!liveS)return;
  liveView()}
 function liveCleanup(notify){if(!liveS)return;const ls=liveS;liveS=null;
  ls.timers.forEach(t=>clearInterval(t));
- Object.values(ls.pcs||{}).forEach(pc=>{try{pc.close()}catch(e){}});
+ [ls.pcs,ls.guestPcs,ls.speakerPcs].forEach(m=>Object.values(m||{}).forEach(pc=>{try{pc.close()}catch(e){}}));
  if(ls.pc)try{ls.pc.close()}catch(e){}
  if(ls.stream)ls.stream.getTracks().forEach(t=>t.stop());
  if(notify&&mode!='local')api(ls.isHost?'liveEnd':'liveLeave',{live:ls.id}).catch(()=>{})}
-
 function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>Ajustes de mi perfil</h2>${avatar(me,'bigava')}<label class="btn2" style="display:block;text-align:center;margin:8px 0">Cambiar foto de perfil<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingProfilePhoto=v;alert('Foto lista, pulsa Guardar')})"></label>
  <label>Nombre</label><input id="sname" value="${esc(me.name)}"><label>Estado</label><input id="sstatus" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">

@@ -54,7 +54,7 @@ VIDEO_MAX_RAW=2400000  # el POST admite 3,5 MB; en base64 eso deja ~2,4 MB crudo
 ATTACH_MAX_RAW=2400000
 REACTION_TYPES=("like","love","laugh","wow","sad","angry")
 LIVE_EMOJIS=("❤️","❤","😂","😮","😢","😡","👍","🔥","👏")
-LIVE_MAX_VIEWERS=20
+LIVE_MAX_VIEWERS=8  # v18 mesh: anfitrión sube vídeo a cada espectador; límite claro
 MSG_REACTION_EMOJIS=("❤️","😂","😮","😢","😡","👍","🔥","👏")
 # Escribiendo… en memoria (5 s) y throttle de last_seen en DB.
 TYPING_DM={}; TYPING_ROOM={}; TYPING_LOCK=threading.Lock(); LAST_SEEN_WRITE={}
@@ -118,6 +118,11 @@ def _live_cleanup(now):
   if lv["active"] and now-lv["hostSeen"]>300:
    lv["active"]=False; lv["endedAt"]=now; lv["endReason"]="timeout"
    for uid in list(lv["viewers"])+[lv["host"]]: _live_push(lv,uid,{"type":"end","live":lid,"reason":"timeout"})
+  if lv["active"]:
+   for uid in list(lv["viewers"]):
+    if now-lv["viewers"][uid].get("seen",now)>45:
+     del lv["viewers"][uid]; lv.get("speakers",set()).discard(uid); lv.get("speakRequests",{}).pop(uid,None)
+     _live_push(lv,lv["host"],{"type":"viewer-left","live":lid,"from":uid})
   if not lv["active"] and now-lv.get("endedAt",now)>300: del LIVES[lid]
 def _live_push(lv,uid,event):
  e=dict(event); e["ts"]=int(time.time()*1000)
@@ -129,6 +134,8 @@ def live_public(lv,since=None):
   "hostName":lv["hostName"],"hostPhoto":lv["hostPhoto"],"active":lv["active"],
   "created":lv["createdMs"],"viewers":[dict(v) for v in lv["viewers"].values()],
   "viewerCount":len(lv["viewers"]),"maxViewers":LIVE_MAX_VIEWERS,
+  "speakers":sorted(lv.get("speakers",[])),
+  "speakRequests":[dict(v) for v in lv.get("speakRequests",{}).values()],
   "comments":comments,"reactions":reactions,"seq":lv["seq"],
   "endReason":lv.get("endReason","")}
 # v9 velocidad: bus de eventos en memoria para long-polling (Render free = 1 instancia).
@@ -1263,7 +1270,7 @@ class H(BaseHTTPRequestHandler):
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v17').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":17,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":18,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1971,7 +1978,7 @@ class H(BaseHTTPRequestHandler):
        out={"poker":poker_state(c,t,me,d.get("knownPhotos"))}
       else: # pokerState
        out={"poker":poker_state(c,t,me,d.get("knownPhotos"))}
-   elif a in ("react","share","createStory","stories","deleteStory","groups","createGroup","joinGroup","leaveGroup","groupPosts","createGroupPost","saveToggle","saved","searchAll","callStart","callPoll","callAnswer","callIce","callEnd","callState","liveCreate","liveList","liveJoin","liveLeave","liveEnd","liveComment","liveReact","liveState","liveSignal","livePoll"):
+   elif a in ("react","share","createStory","stories","deleteStory","groups","createGroup","joinGroup","leaveGroup","groupPosts","createGroupPost","saveToggle","saved","searchAll","callStart","callPoll","callAnswer","callIce","callEnd","callState","liveCreate","liveList","liveJoin","liveLeave","liveEnd","liveComment","liveReact","liveState","liveSignal","livePoll","liveRequestSpeak","liveSpeakDecision","liveKick"):
     need()
     if a=="react":
      kind=clean_kind(d.get("kind")); tid=int_id(d.get("target")); reaction=str(d.get("reaction","")).strip().lower()
@@ -2153,7 +2160,7 @@ class H(BaseHTTPRequestHandler):
         while lid in LIVES: lid=secrets.token_hex(4).upper()
         lv={"id":lid,"host":me,"hostName":mine[0] if mine else "?","hostPhoto":mine[1] if mine else "",
             "title":title,"active":True,"createdMs":int(now*1000),"hostSeen":now,"viewers":{},
-            "comments":[],"reactions":[],"seq":0,"events":{},"commentTimes":{},"lastReact":{}}
+            "comments":[],"reactions":[],"seq":0,"events":{},"commentTimes":{},"lastReact":{},"speakers":set(),"speakRequests":{},"banned":set()}
         LIVES[lid]=lv
         out={"ok":True,"live":lid,"code":lid,"id":lid,"host":me,"title":title,"state":live_public(lv)}
       elif a=="liveList":
@@ -2165,14 +2172,15 @@ class H(BaseHTTPRequestHandler):
        is_host=(me==lv["host"]); is_viewer=(me in lv["viewers"])
        if a=="liveJoin":
         if not lv["active"]: raise ValueError("Ese directo ya terminó")
+        if me in lv.get("banned",set()): raise ValueError("El anfitrión te ha expulsado de este directo")
         if is_host:
          lv["hostSeen"]=now; out={"ok":True,"live":lid,"role":"host","state":live_public(lv)}
         elif is_viewer:
-         out={"ok":True,"live":lid,"role":"viewer","state":live_public(lv)}
+         lv["viewers"][me]["seen"]=now; out={"ok":True,"live":lid,"role":"viewer","state":live_public(lv)}
         else:
          if len(lv["viewers"])>=LIVE_MAX_VIEWERS: raise ValueError(f"Directo completo (máximo {LIVE_MAX_VIEWERS} espectadores)")
          mine=c.execute("SELECT name,photo FROM users WHERE id=?",(me,)).fetchone()
-         lv["viewers"][me]={"uid":me,"name":mine[0] if mine else "?","photo":mine[1] if mine else "","joined":int(now*1000)}
+         lv["viewers"][me]={"uid":me,"name":mine[0] if mine else "?","photo":mine[1] if mine else "","joined":int(now*1000),"seen":now}
          _live_push(lv,lv["host"],{"type":"viewer-joined","live":lid,"from":me,"uname":lv["viewers"][me]["name"]})
          out={"ok":True,"live":lid,"role":"viewer","viewerCount":len(lv["viewers"]),"state":live_public(lv)}
        elif a=="liveEnd":
@@ -2188,13 +2196,14 @@ class H(BaseHTTPRequestHandler):
           for uid in list(lv["viewers"]): _live_push(lv,uid,{"type":"end","live":lid,"from":me,"reason":"ended"})
          out={"ok":True,"live":lid,"active":False}
         elif is_viewer:
-         del lv["viewers"][me]
+         del lv["viewers"][me]; lv.get("speakers",set()).discard(me); lv.get("speakRequests",{}).pop(me,None)
          _live_push(lv,lv["host"],{"type":"viewer-left","live":lid,"from":me})
          out={"ok":True,"live":lid,"viewerCount":len(lv["viewers"])}
         else: out={"ok":True,"live":lid}
        else:
         if not (is_host or is_viewer): raise ValueError("Únete al directo primero")
         if is_host: lv["hostSeen"]=now
+        elif is_viewer: lv["viewers"][me]["seen"]=now
         if a=="liveState":
          since=d.get("since")
          if since is not None:
@@ -2226,6 +2235,33 @@ class H(BaseHTTPRequestHandler):
          item={"seq":lv["seq"],"uid":me,"reaction":reaction,"ts":int(now*1000)}
          lv["reactions"].append(item); lv["reactions"]=lv["reactions"][-200:]
          out={"ok":True,"live":lid,"reaction":item,"seq":lv["seq"]}
+        elif a=="liveRequestSpeak":
+         if not lv["active"]: raise ValueError("Ese directo ya terminó")
+         if is_host: raise ValueError("Ya eres el anfitrión")
+         if me in lv.get("speakers",set()): out={"ok":True,"live":lid,"speaker":True,"state":live_public(lv)}
+         else:
+          mine=c.execute("SELECT name,photo FROM users WHERE id=?",(me,)).fetchone()
+          lv.setdefault("speakRequests",{})[me]={"uid":me,"name":mine[0] if mine else "?","photo":mine[1] if mine else "","ts":int(now*1000)}
+          _live_push(lv,lv["host"],{"type":"speak-request","live":lid,"from":me,"uname":lv["speakRequests"][me]["name"]})
+          out={"ok":True,"live":lid,"requested":True,"state":live_public(lv)}
+        elif a=="liveSpeakDecision":
+         uid=int_id(d.get("uid"),"Persona no válida"); accept=bool(d.get("accept"))
+         if not is_host and not (uid==me and not accept): raise ValueError("Solo el anfitrión puede aceptar invitados")
+         if uid not in lv["viewers"]: raise ValueError("Esa persona ya no está en el directo")
+         lv.setdefault("speakRequests",{}).pop(uid,None)
+         if accept:
+          if len(lv.get("speakers",set()))>=2: raise ValueError("Máximo 2 invitados hablando a la vez")
+          lv.setdefault("speakers",set()).add(uid)
+         else: lv.get("speakers",set()).discard(uid)
+         _live_push(lv,uid,{"type":"speak-decision","live":lid,"from":me,"accept":accept})
+         out={"ok":True,"live":lid,"state":live_public(lv)}
+        elif a=="liveKick":
+         if not is_host: raise ValueError("Solo el anfitrión puede expulsar")
+         uid=int_id(d.get("uid"),"Persona no válida")
+         if uid==me: raise ValueError("No puedes expulsarte a ti mismo")
+         lv["viewers"].pop(uid,None); lv.get("speakers",set()).discard(uid); lv.get("speakRequests",{}).pop(uid,None); lv.setdefault("banned",set()).add(uid)
+         _live_push(lv,uid,{"type":"kicked","live":lid,"from":me})
+         out={"ok":True,"live":lid,"state":live_public(lv)}
         elif a=="liveSignal":
          if not lv["active"]: raise ValueError("Ese directo ya terminó")
          signal=clean_payload(d.get("signal"),20000,"la señal del directo")
@@ -2301,7 +2337,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":17,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":18,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
