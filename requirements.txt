@@ -1,2 +1,4 @@
 psycopg[pool,binary]>=3.2,<4
 Pillow>=10,<12
+segno>=1.6,<2
+google-auth>=2.30,<3

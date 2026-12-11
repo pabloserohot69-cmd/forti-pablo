@@ -1,11 +1,15 @@
-# Forti servidor v8 (v7 + póker online con fichas virtuales)
+# Monstruito v12
+
+Servidor Monstruito (antes Onda/Forti, nombre interno heredado en URL/paquete): vídeos, historias, grupos, llamadas, directos, voz y adjuntos. Ver `../README-ONDA-V10.md`. Despliegue: subir los 6 archivos de esta carpeta a la raíz del repo y Manual Deploy en Render; verificar `/health` version 12, service monstruito, mascot true.
+
+# Base servidor v8 (v7 + póker online con fichas virtuales)
 
 Backend Python. Cuentas/chat en Postgres persistente (Neon, `DATABASE_URL`)
 o SQLite local para pruebas. Fotos: si hay almacén S3-compatible configurado
 (Cloudflare R2 o Backblaze B2) las fotos nuevas de perfil/tablón/álbumes van
 al bucket y en la DB queda solo la clave; sin S3 se guardan base64 en la DB
 como en v6. Las fotos antiguas base64 se siguen viendo en ambos modos.
-No es el código PHP inseguro de Forti/Nuenti; sin marca TUENTI/NUENTI.
+No es el código PHP inseguro de Nuenti; sin marca TUENTI/NUENTI en la interfaz.
 
 Capacidad gratis aprox.: Neon 1 GB (cuentas/chat, miles de usuarios) +
 bucket 10 GB (fotos JPEG reducidas a máx. 1080 px, ~150-400 KB cada una:

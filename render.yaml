@@ -28,3 +28,11 @@ services:
       # Vacía = las fotos se sirven vía el propio servidor en /photo/<clave>.
       - key: S3_PUBLIC_BASE_URL
         sync: false
+      # Moderación: correos admin separados por comas. Solo en Render.
+      - key: MONSTRUITO_ADMIN_EMAILS
+        sync: false
+      # Push FCM (opcional, Firebase de Pablo). Solo en Render, nunca en GitHub.
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
