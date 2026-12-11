@@ -1,0 +1,245 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>forti</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Verdana,Geneva,sans-serif;background:#dbe7f3;color:#222;font-size:14px}
+a{color:#0b4f8a;text-decoration:none;cursor:pointer}a:hover{text-decoration:underline}
+.top{background:linear-gradient(#2f7fc4,#125a96);color:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #0004}
+.topin{max-width:980px;margin:auto;display:flex;align-items:center;gap:14px;padding:8px 12px}
+.logo{font-size:34px;font-weight:bold;letter-spacing:-2px;color:#fff}.logo span{color:#bfe3ff}
+.nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}.nav button{background:transparent;border:0;color:#fff;padding:9px 10px;border-radius:5px;font-weight:bold;cursor:pointer}
+.nav button.on,.nav button:hover{background:#ffffff33}.badge{background:#e33;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px}
+.wrap{max-width:980px;margin:14px auto;padding:0 10px 70px}.cols{display:grid;grid-template-columns:230px 1fr;gap:14px}@media(max-width:720px){.cols{grid-template-columns:1fr}.side{display:none}.logo{font-size:27px}.nav button{padding:7px 6px;font-size:12px}}
+.card{background:#fff;border:1px solid #b8cbdd;border-radius:7px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+h1{font-size:24px;margin:4px 0}h2{font-size:17px;color:#125a96;border-bottom:1px solid #d7e5f2;padding-bottom:6px}h3{margin:8px 0}
+input,textarea,select{width:100%;padding:10px;border:1px solid #9db8ce;border-radius:5px;margin:5px 0;font:inherit;background:#fff}
+.btn{background:linear-gradient(#5da9dd,#2373b5);color:#fff;border:1px solid #155b8f;border-radius:5px;padding:9px 16px;font-weight:bold;cursor:pointer}
+.btn2{background:#eef5fb;color:#125a96;border:1px solid #9db8ce;border-radius:5px;padding:8px 12px;cursor:pointer;font-weight:bold}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.muted{color:#667;font-size:12px}.err{background:#ffe3e3;border:1px solid #e99;padding:10px;border-radius:5px;margin:8px 0}
+.ok{background:#e4f6df;border:1px solid #9c9;padding:10px;border-radius:5px;margin:8px 0}
+.avatar{width:54px;height:54px;border-radius:6px;object-fit:cover;background:#bcd6ec;flex:0 0 auto}
+.bigava{width:100%;height:230px;object-fit:cover;border-radius:6px;background:#bcd6ec}
+.postimg,.photoimg{width:100%;max-height:560px;object-fit:contain;background:#eef3f8;border-radius:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.grid img{width:100%;height:130px;object-fit:cover;border-radius:5px;cursor:pointer}
+.menu a{display:block;padding:8px 6px;border-bottom:1px solid #edf2f7}.status{background:#fffbe8;border:1px solid #eadf9a;padding:9px;border-radius:5px}
+.msg{max-width:78%;padding:9px 12px;border-radius:14px;margin:6px 0;background:#eef3f8}.msg.me{margin-left:auto;background:#cfe8ff}
+.loginhero{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:26px}@media(max-width:720px){.loginhero{grid-template-columns:1fr}}
+.hero{background:linear-gradient(135deg,#125a96,#5da9dd);color:#fff;border-radius:10px;padding:28px}.hero .logo{font-size:58px}
+.pill{display:inline-block;background:#e8f2fa;border-radius:12px;padding:3px 9px;margin:2px;font-size:12px}
+.chatbox{height:52vh;overflow:auto;background:#f4f8fc;border:1px solid #c9d9e8;border-radius:7px;padding:10px}
+.chatmsg{display:flex;gap:8px;margin:10px 0;align-items:flex-start}.chatmsg .avatar{width:40px;height:40px}
+.chatbubble{background:#fff;border:1px solid #d7e5f2;border-radius:10px;padding:8px 10px;flex:1;word-break:break-word}
+.chatmsg.me .chatbubble{background:#cfe8ff}.roomgrid{display:flex;flex-wrap:wrap;gap:6px}.roomgrid button{border:1px solid #9db8ce;background:#eef5fb;color:#125a96;border-radius:14px;padding:7px 10px;cursor:pointer;font-weight:bold}.roomgrid button.on{background:#2373b5;color:#fff}
+.bottomnav{display:none}@media(max-width:720px){.bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#125a96;z-index:6}.bottomnav button{flex:1;background:none;border:0;color:#fff;padding:12px 2px;font-size:11px;font-weight:bold}}
+</style></head><body><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=ts=>new Date(ts).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+let server=localStorage.getItem('forti_server')||'https://forti-pablo.onrender.com';
+let mode=localStorage.getItem('forti_mode')||'local'; // local funciona ya; online cuando servidor desplegado
+let token=localStorage.getItem('forti_token')||'', me=null, view='inicio', curUser=null, curAlbum=null, curPhoto=null, pendingPostPhoto='', pendingProfilePhoto='';
+let chatRoom=localStorage.getItem('forti_chat_room')||'internacional', chatTimer=null, chatLastId=0, chatData=null;
+const COUNTRIES=[['ES','🇪🇸 España'],['MX','🇲🇽 México'],['AR','🇦🇷 Argentina'],['CO','🇨🇴 Colombia'],['CL','🇨🇱 Chile'],['PE','🇵🇪 Perú'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['UY','🇺🇾 Uruguay'],['GT','🇬🇹 Guatemala'],['CU','🇨🇺 Cuba'],['DO','🇩🇴 República Dominicana'],['HN','🇭🇳 Honduras'],['NI','🇳🇮 Nicaragua'],['SV','🇸🇻 El Salvador'],['CR','🇨🇷 Costa Rica'],['PA','🇵🇦 Panamá'],['PR','🇵🇷 Puerto Rico'],['US','🇺🇸 Estados Unidos'],['BR','🇧🇷 Brasil'],['OT','🌐 Otro país']];
+const ROOMS=[['internacional','🌍 Internacional'],['espana','🇪🇸 España'],['mexico','🇲🇽 México'],['argentina','🇦🇷 Argentina'],['colombia','🇨🇴 Colombia'],['chile','🇨🇱 Chile'],['peru','🇵🇪 Perú'],['venezuela','🇻🇪 Venezuela'],['ecuador','🇪🇨 Ecuador'],['bolivia','🇧🇴 Bolivia'],['paraguay','🇵🇾 Paraguay'],['uruguay','🇺🇾 Uruguay'],['guatemala','🇬🇹 Guatemala'],['cuba','🇨🇺 Cuba'],['dominicana','🇩🇴 Dominicana'],['honduras','🇭🇳 Honduras'],['nicaragua','🇳🇮 Nicaragua'],['salvador','🇸🇻 El Salvador'],['costarica','🇨🇷 Costa Rica'],['panama','🇵🇦 Panamá'],['puertorico','🇵🇷 Puerto Rico'],['usa','🇺🇸 EE. UU.'],['brasil','🇧🇷 Brasil'],['resto','🌐 Resto del mundo']];
+const countryLabel=c=>(COUNTRIES.find(x=>x[0]==(c||'OT'))||COUNTRIES.at(-1))[1];
+const countryOpts=sel=>COUNTRIES.map(c=>`<option value="${c[0]}" ${sel==c[0]?'selected':''}>${c[1]}</option>`).join('');
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+// ---- Base local (mismo móvil) ----
+function ldb(){try{return JSON.parse(localStorage.getItem('forti_db'))||null}catch(e){return null}}
+function sdb(d){localStorage.setItem('forti_db',JSON.stringify(d))}
+function newdb(){return{seq:1,users:[],posts:[],albums:[],photos:[],comments:[],likes:[],follows:[],msgs:[],notifs:[],chat:[],chatReports:[],blocks:[]}}
+async function localApi(a,d){
+ let db=ldb()||newdb(); const save=()=>sdb(db); const uid=()=>db.seq++;
+ let myId=+(localStorage.getItem('forti_local_me')||0); db.chat=db.chat||[];db.chatReports=db.chatReports||[];db.blocks=db.blocks||[];const pub=u=>u?{id:u.id,name:u.name,email:u.email,bio:u.bio||'',city:u.city||'',country:u.country||'ES',status:u.status||'',photo:u.photo||'',ts:u.ts}:null;
+ const uname=id=>(db.users.find(u=>u.id==id)||{}).name||'?'; const uphoto=id=>(db.users.find(u=>u.id==id)||{}).photo||'';
+ const notify=(u,f,t)=>{if(u!=f)db.notifs.push({id:uid(),uid:u,frm:f,text:t,ts:Date.now(),read:0})};
+ const counts=(k,t)=>({likes:db.likes.filter(x=>x.kind==k&&x.target==t).length,comments:db.comments.filter(x=>x.kind==k&&x.target==t).length,liked:db.likes.some(x=>x.kind==k&&x.target==t&&x.uid==myId)});
+ if(a=='register'){if(db.users.some(u=>u.email==d.email.toLowerCase()))throw' Ese correo ya tiene cuenta';if(d.name.trim().length<2||!d.email.includes('@')||d.pass.length<6)throw'Revisa nombre, correo y contraseña (mínimo 6)';
+  const salt=Math.random().toString(36).slice(2);const u={id:uid(),name:d.name.trim(),email:d.email.toLowerCase(),salt,hash:await sha(salt+d.pass),bio:d.bio||'',city:d.city||'',country:d.country||'ES',status:'',photo:'',ts:Date.now()};db.users.push(u);db.albums.push({id:uid(),uid:u.id,title:'Mis fotos',ts:Date.now()});myId=u.id;localStorage.setItem('forti_local_me',myId);save();return{token:'local',me:pub(u)}}
+ if(a=='login'){const u=db.users.find(u=>u.email==d.email.toLowerCase());if(!u||u.hash!=await sha(u.salt+d.pass))throw'Correo o contraseña incorrectos';myId=u.id;localStorage.setItem('forti_local_me',myId);return{token:'local',me:pub(u)}}
+ if(!myId)throw'Inicia sesión';
+ const meU=db.users.find(u=>u.id==myId); if(!meU)throw'Inicia sesión';
+ if(a=='me')return{me:pub(meU)};
+ if(a=='updateProfile'){Object.assign(meU,{name:d.name,bio:d.bio,city:d.city,country:d.country||meU.country||'ES',status:d.status,photo:d.photo||meU.photo});save();return{me:pub(meU)}}
+ if(a=='changePass'){if(meU.hash!=await sha(meU.salt+d.old))throw'Contraseña actual incorrecta';if(d.new.length<6)throw'Mínimo 6 caracteres';meU.salt=Math.random().toString(36).slice(2);meU.hash=await sha(meU.salt+d.new);save();return{ok:1}}
+ if(a=='feed'||a=='profilePosts'){let ps=db.posts.filter(p=>a=='profilePosts'?p.wall==d.wall:(p.uid==myId||p.wall==myId||db.follows.some(f=>f.a==myId&&f.b==p.uid)));return{posts:ps.sort((x,y)=>y.ts-x.ts).map(p=>({...p,uname:uname(p.uid),uphoto:uphoto(p.uid),...counts('post',p.id)}))}}
+ if(a=='createPost'){if(!d.text.trim()&&!d.photo)throw'Escribe algo o añade una foto';const p={id:uid(),uid:myId,wall:d.wall||myId,text:d.text.trim(),photo:d.photo||'',ts:Date.now()};db.posts.push(p);notify(p.wall,myId,'ha escrito en tu tablón');save();return{id:p.id}}
+ if(a=='deletePost'){db.posts=db.posts.filter(p=>!(p.id==d.id&&p.uid==myId));save();return{ok:1}}
+ if(a=='like'){const i=db.likes.findIndex(x=>x.kind==d.kind&&x.target==d.target&&x.uid==myId);if(i>=0)db.likes.splice(i,1);else{db.likes.push({kind:d.kind,target:d.target,uid:myId});const t=(d.kind=='post'?db.posts:db.photos).find(x=>x.id==d.target);if(t)notify(t.uid,myId,'le ha gustado tu '+(d.kind=='post'?'publicación':'foto'))}save();return{ok:1}}
+ if(a=='comments')return{comments:db.comments.filter(c=>c.kind==d.kind&&c.target==d.target).map(c=>({...c,uname:uname(c.uid),uphoto:uphoto(c.uid)}))};
+ if(a=='addComment'){if(!d.text.trim())throw'Escribe un comentario';db.comments.push({id:uid(),kind:d.kind,target:d.target,uid:myId,text:d.text.trim(),ts:Date.now()});const t=(d.kind=='post'?db.posts:db.photos).find(x=>x.id==d.target);if(t)notify(t.uid,myId,'ha comentado tu '+(d.kind=='post'?'publicación':'foto'));save();return{ok:1}}
+ if(a=='people'){const q=(d.q||'').toLowerCase();return{people:db.users.filter(u=>u.name.toLowerCase().includes(q)||(u.city||'').toLowerCase().includes(q)||countryLabel(u.country).toLowerCase().includes(q)).map(u=>({...pub(u),following:db.follows.some(f=>f.a==myId&&f.b==u.id)}))}}
+ if(a=='profile'){const u=db.users.find(u=>u.id==(d.uid||myId));if(!u)throw'Usuario no encontrado';return{user:pub(u),followers:db.follows.filter(f=>f.b==u.id).length,followingCount:db.follows.filter(f=>f.a==u.id).length,following:db.follows.some(f=>f.a==myId&&f.b==u.id),friends:db.follows.filter(f=>f.a==u.id).map(f=>pub(db.users.find(x=>x.id==f.b))).filter(Boolean),photos:db.photos.filter(p=>p.uid==u.id).sort((x,y)=>y.ts-x.ts)}}
+ if(a=='follow'){const i=db.follows.findIndex(f=>f.a==myId&&f.b==d.uid);if(i>=0)db.follows.splice(i,1);else{db.follows.push({a:myId,b:d.uid});notify(d.uid,myId,'te ha añadido como amigo')}save();return{ok:1}}
+ if(a=='albums'){const u=d.uid||myId;return{albums:db.albums.filter(x=>x.uid==u).map(al=>({...al,n:db.photos.filter(p=>p.album==al.id).length,cover:(db.photos.filter(p=>p.album==al.id).sort((x,y)=>y.ts-x.ts)[0]||{}).photo||''}))}}
+ if(a=='createAlbum'){if(!d.title.trim())throw'Pon un nombre al álbum';const al={id:uid(),uid:myId,title:d.title.trim(),ts:Date.now()};db.albums.push(al);save();return{id:al.id}}
+ if(a=='addPhoto'){let al=db.albums.find(x=>x.id==d.album&&x.uid==myId);if(!al){al={id:uid(),uid:myId,title:'Mis fotos',ts:Date.now()};db.albums.push(al)}const p={id:uid(),uid:myId,album:al.id,caption:d.caption||'',photo:d.photo,ts:Date.now()};db.photos.push(p);save();return{id:p.id}}
+ if(a=='photos'){let ps=db.photos.filter(p=>d.album?p.album==d.album:p.uid==(d.uid||myId));return{photos:ps.sort((x,y)=>y.ts-x.ts).map(p=>({...p,uname:uname(p.uid),...counts('photo',p.id)}))}}
+ if(a=='deletePhoto'){db.photos=db.photos.filter(p=>!(p.id==d.id&&p.uid==myId));save();return{ok:1}}
+ if(a=='conversations')return{people:db.users.filter(u=>u.id!=myId).map(u=>{const ms=db.msgs.filter(m=>(m.frm==myId&&m.tou==u.id)||(m.frm==u.id&&m.tou==myId)).sort((x,y)=>y.ts-x.ts);return{...pub(u),last:ms[0]?.text||'',ts:ms[0]?.ts||0,unread:db.msgs.filter(m=>m.frm==u.id&&m.tou==myId&&!m.read).length}}).sort((x,y)=>y.ts-x.ts)};
+ if(a=='messages'){db.msgs.forEach(m=>{if(m.frm==d.uid&&m.tou==myId)m.read=1});save();return{messages:db.msgs.filter(m=>(m.frm==myId&&m.tou==d.uid)||(m.frm==d.uid&&m.tou==myId))}}
+ if(a=='sendMsg'){if(!d.text.trim())throw'Escribe un mensaje';db.msgs.push({id:uid(),frm:myId,tou:d.uid,text:d.text.trim(),ts:Date.now(),read:0});notify(d.uid,myId,'te ha enviado un mensaje privado');save();return{ok:1}}
+ if(a=='notifications'){const ns=db.notifs.filter(n=>n.uid==myId).sort((x,y)=>y.ts-x.ts).map(n=>({...n,uname:uname(n.frm),uphoto:uphoto(n.frm)}));return{notifications:ns,unread:ns.filter(n=>!n.read).length}}
+ if(a=='markNotifs'){db.notifs.forEach(n=>{if(n.uid==myId)n.read=1});save();return{ok:1}}
+ if(a=='chatRooms')return{rooms:ROOMS.map(r=>({id:r[0],name:r[1]})),countries:COUNTRIES.map(c=>({code:c[0],name:c[1]}))};
+ if(a=='chatBlocked')return{blocked:db.blocks.filter(b=>b.a==myId).map(b=>pub(db.users.find(u=>u.id==b.b))).filter(Boolean)};
+ if(a=='chatBlock'){if(d.uid==myId)throw'No puedes bloquearte a ti mismo';if(!db.blocks.some(b=>b.a==myId&&b.b==d.uid))db.blocks.push({a:myId,b:d.uid});save();return{ok:1}}
+ if(a=='chatUnblock'){db.blocks=db.blocks.filter(b=>!(b.a==myId&&b.b==d.uid));save();return{ok:1}}
+ if(a=='chatDelete'){const n=db.chat.length;db.chat=db.chat.filter(m=>!(m.id==d.id&&m.uid==myId));if(db.chat.length==n)throw'Solo puedes borrar tus mensajes';save();return{ok:1}}
+ if(a=='chatReport'){if(!db.chat.some(m=>m.id==d.id))throw'Mensaje no encontrado';if(!db.chatReports.some(r=>r.msg==d.id&&r.reporter==myId))db.chatReports.push({id:uid(),msg:d.id,reporter:myId,reason:(d.reason||'').slice(0,200),ts:Date.now()});save();return{ok:1,reported:1}}
+ if(a=='chatSend'||a=='chatHistory'){const room=ROOMS.some(r=>r[0]==d.room)?d.room:null;if(!room)throw'Sala no válida';
+  if(a=='chatSend'){const text=(d.text||'').trim();if(!text)throw'Escribe un mensaje';if(text.length>500)throw'Mensaje demasiado largo (máximo 500 caracteres)';
+   if(db.chat.filter(m=>m.uid==myId&&m.ts>Date.now()-10000).length>=5)throw'Vas muy rápido. Espera unos segundos (anti-spam)';
+   const m={id:uid(),room,uid:myId,text,ts:Date.now()};db.chat.push(m);save();return{ok:1,id:m.id}}
+  const blockedIds=db.blocks.filter(b=>b.a==myId).map(b=>b.b);
+  const messages=db.chat.filter(m=>m.room==room&&m.id>(d.since||0)&&!blockedIds.includes(m.uid)).slice(-100).map(m=>{const u=db.users.find(x=>x.id==m.uid)||{};return{...m,uname:u.name||'?',uphoto:u.photo||'',ucountry:u.country||'OT',countryName:countryLabel(u.country)}});
+  return{room,roomName:(ROOMS.find(r=>r[0]==room)||[])[1],messages,online:db.users.map(u=>({...pub(u),room})),onlineCount:db.users.length,roomCounts:{},blocked:db.blocks.filter(b=>b.a==myId).map(b=>pub(db.users.find(u=>u.id==b.b))).filter(Boolean),local:1}}
+ throw'Acción no válida';
+}
+async function api(a,d={}){
+ if(mode=='local')return localApi(a,d);
+ let r;try{r=await fetch(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})})}catch(e){throw'No se pudo conectar con el servidor. Revisa la dirección en Ajustes o usa el modo local.'}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'Error del servidor';return j;
+}
+function avatar(u,cls='avatar'){return u&&u.photo?`<img class="${cls}" src="${u.photo}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#125a96;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
+function header(unread=0){return`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div class="nav">
+ ${[['inicio','Inicio'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'+(unread?` <span class=badge>${unread}</span>`:'')],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
+ <button onclick="logout()">Salir</button></div></div></div>
+ <div class="bottomnav">${[['inicio','Inicio'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Avisos']].map(x=>`<button onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
+async function shell(html){let un=0;try{un=(await api('notifications')).unread}catch(e){} $('#app').innerHTML=header(un)+`<div class="wrap">${html}</div>`;window.scrollTo(0,0)}
+function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
+ ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
+ <p class="muted">Modo: ${mode=='local'?'local en este móvil':'online · '+esc(server)}</p></div></div>`}
+function err(e){return`<div class="err">${esc(e)}</div>`}
+async function go(v){if(v!='chat'&&chatTimer){clearInterval(chatTimer);chatTimer=null}view=v;try{
+ if(v=='inicio')return feed(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
+ if(v=='gente')return people(''); if(v=='mensajes')return conversations(); if(v=='notificaciones')return notifications(); if(v=='ajustes')return settings();
+}catch(e){shell(err(e))}}
+function login(msg=''){view='login';$('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div style="margin-left:auto">La red social de tus amigos</div></div></div>
+<div class="wrap"><div class="loginhero"><div class="hero"><div class="logo">forti.</div><h1>Conecta con tus amigos</h1><p>Tu tablón, tus fotos, tus álbumes, tus comentarios y tus mensajes privados, como la red social clásica de antes.</p><p><span class="pill">Tablón</span><span class="pill">Fotos</span><span class="pill">Álbumes</span><span class="pill">Gente</span><span class="pill">Mensajes</span><span class="pill">💬 Chat por países</span></p></div>
+<div><div class="card"><h2>Entra en forti</h2>${msg?err(msg):''}<input id="lemail" placeholder="Correo electrónico"><input id="lpass" type="password" placeholder="Contraseña"><button class="btn" style="width:100%" onclick="doLogin()">Entrar</button></div>
+<div class="card"><h2>¿No tienes cuenta? Regístrate</h2><input id="rname" placeholder="Nombre y apellidos"><input id="remail" placeholder="Correo electrónico"><input id="rpass" type="password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select><button class="btn" style="width:100%" onclick="doRegister()">Crear mi cuenta</button>
+<p class="muted">Usa una contraseña única, no la de tu correo ni la del banco.</p></div>
+<div class="card"><h2>Modo de conexión</h2><select id="modeSel"><option value="local" ${mode=='local'?'selected':''}>Local en este móvil (funciona ya)</option><option value="online" ${mode=='online'?'selected':''}>Online con servidor (otros móviles)</option></select>
+<input id="serverIn" value="${esc(server)}" placeholder="https://forti-pablo.onrender.com"><button class="btn2" onclick="saveMode()">Guardar modo</button>
+<p class="muted">Online necesita el servidor Forti desplegado. En Ajustes puedes cambiarlo cuando esté activo.</p></div></div></div></div>`}
+function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);login('Modo guardado: '+mode)}
+async function doLogin(){try{mode=$('#modeSel')?.value||mode;server=$('#serverIn')?.value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);
+ const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('inicio')}catch(e){login(e)}}
+async function doRegister(){try{mode=$('#modeSel')?.value||mode;server=$('#serverIn')?.value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);
+ const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('perfil')}catch(e){login(e)}}
+function logout(){if(chatTimer){clearInterval(chatTimer);chatTimer=null}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');login()}
+function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)}
+function postCard(p){return`<div class="card"><div class="row" style="align-items:flex-start">${avatar({name:p.uname,photo:p.uphoto})}<div><a onclick="profile(${p.uid})"><b>${esc(p.uname)}</b></a>${p.wall!=p.uid?` <span class="muted">en un tablón</span>`:''}<div class="muted">${date(p.ts)}</div></div></div>
+ ${p.text?`<p>${esc(p.text)}</p>`:''}${p.photo?`<img class="postimg" src="${p.photo}">`:''}
+ <p><a onclick="likePost(${p.id})">${p.liked?'❤️':'🤍'} Me gusta (${p.likes})</a> · <a onclick="toggleComments('post',${p.id})">💬 Comentarios (${p.comments})</a>${p.uid==me.id?` · <a onclick="delPost(${p.id})">Borrar</a>`:''}</p>
+ <div id="com-post-${p.id}"></div></div>`}
+async function feed(){view='inicio';const r=await api('feed');shell(`<div class="cols">${side()}<div>
+ <div class="card"><h2>Inicio</h2><p>Hola, <b>${esc(me.name)}</b>. ¿Qué estás pensando?</p><textarea id="postText" rows="3" placeholder="Escribe en tu tablón..."></textarea>
+ <div class="row"><label class="btn2" style="text-align:center">📷 Añadir foto<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingPostPhoto=v;alert('Foto lista')})"></label>
+ <button class="btn" onclick="publish()">Publicar</button></div></div>
+ ${r.posts.length?r.posts.map(postCard).join(''):'<div class="card">Todavía no hay nada en tu tablón. Publica algo o busca gente y añádela como amiga.</div>'}
+ </div></div>`)}
+async function publish(wall){try{await api('createPost',{text:$('#postText').value,photo:pendingPostPhoto,wall:wall||me.id});pendingPostPhoto='';wall&&wall!=me.id?profile(wall):feed()}catch(e){alert(e)}}
+async function delPost(id){if(confirm('¿Borrar publicación?')){await api('deletePost',{id});go(view)}}
+async function likePost(id){await api('like',{kind:'post',target:id});go(view=='perfil'?'perfil':'inicio');if(view=='perfil')profile(curUser)}
+async function toggleComments(kind,id){const el=$('#com-'+kind+'-'+id);if(el.innerHTML){el.innerHTML='';return}const r=await api('comments',{kind,target:id});
+ el.innerHTML=r.comments.map(c=>`<div class="row" style="align-items:flex-start;margin:8px 0">${avatar({name:c.uname,photo:c.uphoto})}<div><a onclick="profile(${c.uid})"><b>${esc(c.uname)}</b></a> ${esc(c.text)}<div class="muted">${date(c.ts)}</div></div></div>`).join('')+
+ `<div class="row"><input id="newcom-${kind}-${id}" placeholder="Escribe un comentario..."><button class="btn" onclick="addComment('${kind}',${id})">Comentar</button></div>`}
+async function addComment(kind,id){try{await api('addComment',{kind,target:id,text:$('#newcom-'+kind+'-'+id).value});const el=$('#com-'+kind+'-'+id);el.innerHTML='';toggleComments(kind,id)}catch(e){alert(e)}}
+async function profile(uid){view='perfil';curUser=uid;const r=await api('profile',{uid});const u=r.user;const posts=await api('profilePosts',{wall:uid});
+ shell(`<div class="cols">${side()}<div><div class="card">${avatar(u,'bigava')}<h1>${esc(u.name)}</h1>
+ ${u.status?`<p class="status">“${esc(u.status)}”</p>`:''}<p>${esc(u.bio||'')}</p><p class="muted">${esc(u.city||'')} · ${countryLabel(u.country)} · Amigos: ${r.followingCount} · Seguidores: ${r.followers}</p>
+ ${uid!=me.id?`<div class="row"><button class="btn" onclick="follow(${uid})">${r.following?'Quitar de amigos':'Añadir como amigo'}</button><button class="btn2" onclick="conversation(${uid},'${esc(u.name).replace(/'/g,'')}')">Enviar mensaje privado</button></div>`:''}
+ </div>
+ <div class="card"><h2>Fotos recientes</h2>${r.photos.length?`<div class="grid">${r.photos.slice(0,8).map(p=>`<img src="${p.photo}" onclick="photoDetail(${p.id},'${esc(p.caption||'')}','${p.photo}')">`).join('')}</div>`:'<p class="muted">Sin fotos todavía.</p>'}<p><a onclick="albums(${uid})">Ver álbumes de fotos →</a></p></div>
+ <div class="card"><h2>Amigos</h2>${r.friends.length?r.friends.map(f=>`<span class="pill"><a onclick="profile(${f.id})">${esc(f.name)}</a></span>`).join(''):'<span class="muted">Todavía sin amigos.</span>'}</div>
+ <div class="card"><h2>Tablón de ${esc(u.name.split(' ')[0])}</h2><textarea id="postText" rows="2" placeholder="${uid==me.id?'¿Qué estás pensando?':'Escribe en su tablón...'}"></textarea>
+ <div class="row"><label class="btn2" style="text-align:center">📷 Foto<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingPostPhoto=v;alert('Foto lista')})"></label><button class="btn" onclick="publish(${uid})">Publicar en el tablón</button></div></div>
+ ${posts.posts.map(postCard).join('')}</div></div>`)}
+async function follow(uid){await api('follow',{uid});profile(uid)}
+async function people(q){view='gente';const r=await api('people',{q});shell(`<div class="cols">${side()}<div><div class="card"><h2>Gente</h2>
+ <div class="row"><input id="q" value="${esc(q)}" placeholder="Buscar por nombre o ciudad"><button class="btn" onclick="people(document.querySelector('#q').value)">Buscar</button></div></div>
+ ${r.people.map(u=>`<div class="card"><div class="row" style="align-items:flex-start">${avatar(u)}<div><a onclick="profile(${u.id})"><b>${esc(u.name)}</b></a>${u.id==me.id?' (tú)':''}<div class="muted">${esc(u.city||'')} · ${countryLabel(u.country)}</div><div>${esc(u.status||u.bio||'')}</div></div></div>
+ ${u.id!=me.id?`<p><button class="btn2" onclick="follow(${u.id});setTimeout(()=>people('${esc(q)}'),300)">${u.following?'Quitar de amigos':'Añadir como amigo'}</button> <button class="btn2" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">Mensaje</button></p>`:''}</div>`).join('')||'<div class="card">No se ha encontrado a nadie.</div>'}
+ </div></div>`)}
+async function albums(uid){view='fotos';curUser=uid;const r=await api('albums',{uid});shell(`<div class="cols">${side()}<div><div class="card"><h2>Álbumes de fotos</h2>
+ ${uid==me.id?`<div class="row"><input id="albumTitle" placeholder="Nombre del nuevo álbum"><button class="btn" onclick="createAlbum()">Crear álbum</button></div>
+ <h3>Subir una foto</h3><select id="albumSel">${r.albums.map(a=>`<option value="${a.id}">${esc(a.title)}</option>`).join('')}</select>
+ <input id="caption" placeholder="Pie de foto (opcional)"><label class="btn2" style="display:block;text-align:center">📷 Elegir foto de la galería<input type="file" accept="image/*" hidden onchange="uploadPhoto(this)"></label>`:''}
+ </div><div class="grid">${r.albums.map(a=>`<div class="card" style="margin:0">${a.cover?`<img src="${a.cover}" onclick="albumPhotos(${a.id},'${esc(a.title).replace(/'/g,'')}')">`:`<div style="height:130px;background:#e8f2fa;display:flex;align-items:center;justify-content:center;font-size:40px">📷</div>`}
+ <p><a onclick="albumPhotos(${a.id},'${esc(a.title).replace(/'/g,'')}')"><b>${esc(a.title)}</b></a><br><span class="muted">${a.n} fotos</span></p></div>`).join('')}</div>
+ </div></div>`)}
+async function createAlbum(){try{await api('createAlbum',{title:$('#albumTitle').value});albums(me.id)}catch(e){alert(e)}}
+function uploadPhoto(input){readPhoto(input,async v=>{try{await api('addPhoto',{album:+$('#albumSel').value,caption:$('#caption').value,photo:v});albums(me.id)}catch(e){alert(e)}})}
+async function albumPhotos(id,title){curAlbum=id;const r=await api('photos',{album:id});shell(`<div class="cols">${side()}<div><div class="card"><h2>${esc(title)}</h2><p><a onclick="albums(${curUser})">← Volver a álbumes</a></p>
+ ${r.photos.length?`<div class="grid">${r.photos.map(p=>`<div><img src="${p.photo}" onclick="photoDetail(${p.id},'${esc(p.caption||'').replace(/'/g,'')}','${p.photo}')"><div class="muted">${esc(p.caption||'')} · ❤️ ${p.likes} · 💬 ${p.comments}</div></div>`).join('')}</div>`:'<p>Este álbum está vacío.</p>'}
+ </div></div></div>`)}
+async function photoDetail(id,caption,src){shell(`<div class="cols">${side()}<div><div class="card"><h2>Foto</h2><img class="photoimg" src="${src}"><p>${esc(caption)}</p>
+ <p><a onclick="likePhoto(${id})">❤️ Me gusta</a> · <a onclick="toggleComments('photo',${id})">💬 Comentarios</a></p><div id="com-photo-${id}"></div>
+ <p><a onclick="albums(${curUser||me.id})">← Volver a fotos</a></p></div></div></div>`)}
+async function likePhoto(id){await api('like',{kind:'photo',target:id});alert('Te gusta esta foto')}
+async function conversations(){view='mensajes';const r=await api('conversations');shell(`<div class="cols">${side()}<div><div class="card"><h2>Mensajes privados</h2>
+ ${r.people.length?r.people.map(u=>`<div class="row" style="align-items:flex-start;border-bottom:1px solid #edf2f7;padding:10px 0">${avatar(u)}<div><a onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')"><b>${esc(u.name)}</b></a>${u.unread?` <span class="badge">${u.unread}</span>`:''}<div class="muted">${esc(u.last||'Sin mensajes todavía')}</div></div></div>`).join(''):'<p>No hay otras cuentas todavía. En modo local crea otra cuenta en este móvil para probar; en modo online aparecerá la gente del servidor.</p>'}
+ </div></div></div>`)}
+async function conversation(uid,name){view='mensajes';curUser=uid;const r=await api('messages',{uid});shell(`<div class="cols">${side()}<div><div class="card"><h2>Conversación con ${esc(name)}</h2>
+ ${r.messages.map(m=>`<div class="msg ${m.frm==me.id?'me':''}">${esc(m.text)}<div class="muted">${date(m.ts)}</div></div>`).join('')||'<p class="muted">Todavía no hay mensajes. Escribe el primero.</p>'}
+ <div class="row"><input id="msgText" placeholder="Escribe un mensaje privado..."><button class="btn" onclick="sendMsg(${uid},'${esc(name).replace(/'/g,'')}')">Enviar</button></div>
+ <p><a onclick="conversations()">← Todas las conversaciones</a></p></div></div></div>`)}
+async function sendMsg(uid,name){try{await api('sendMsg',{uid,text:$('#msgText').value});conversation(uid,name)}catch(e){alert(e)}}
+async function notifications(){view='notificaciones';const r=await api('notifications');shell(`<div class="cols">${side()}<div><div class="card"><h2>Notificaciones</h2>
+ ${r.notifications.length?r.notifications.map(n=>`<div class="row" style="align-items:flex-start;border-bottom:1px solid #edf2f7;padding:10px 0;${n.read?'':'background:#fffbe8'}">${avatar({name:n.uname,photo:n.uphoto})}<div><a onclick="profile(${n.frm})"><b>${esc(n.uname)}</b></a> ${esc(n.text)}<div class="muted">${date(n.ts)}</div></div></div>`).join(''):'<p>Sin notificaciones.</p>'}
+ <p><button class="btn2" onclick="markNotifs()">Marcar todas como leídas</button></p></div></div></div>`)}
+async function markNotifs(){await api('markNotifs');notifications()}
+function chatMsgHtml(m){return`<div class="chatmsg ${m.uid==me.id?'me':''}">${avatar({name:m.uname,photo:m.uphoto})}<div class="chatbubble">
+ <a onclick="profile(${m.uid})"><b>${esc(m.uname)}</b></a> <span class="muted">${countryLabel(m.ucountry)} · ${date(m.ts)}</span>
+ <div>${esc(m.text)}</div>
+ <div class="muted">${m.uid==me.id?`<a onclick="chatDelete(${m.id})">Borrar</a>`:`<a onclick="chatReport(${m.id})">Reportar</a> · <a onclick="chatBlock(${m.uid})">Bloquear</a> · <a onclick="conversation(${m.uid},'${esc(m.uname).replace(/'/g,'')}')">Privado</a>`}</div>
+ </div></div>`}
+async function chatView(room){view='chat';chatRoom=room||'internacional';localStorage.setItem('forti_chat_room',chatRoom);chatLastId=0;
+ const r=await api('chatHistory',{room:chatRoom});chatData=r;
+ shell(`<div class="cols">${side()}<div>
+ <div class="card"><h2>💬 Chat para hablar entre países</h2>
+ ${mode=='local'?`<div class="ok"><b>Modo local en este móvil:</b> aquí solo hablan las cuentas creadas en este teléfono. No es gente real de otros países todavía. Para chat real entre móviles y países, despliega el servidor y pon Ajustes &gt; Online.</div>`
+ :`<div class="ok"><b>Modo online:</b> conectado a ${esc(server)}. Aquí habla la gente registrada en ese servidor, de España, México y otros países.</div>`}
+ <p class="muted">Elige sala. Tu país: <b>${countryLabel(me.country)}</b> (cámbialo en Ajustes).</p>
+ <div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}${r.roomCounts&&r.roomCounts[x[0]]?' ('+r.roomCounts[x[0]]+')':''}</button>`).join('')}</div>
+ <p><b>Sala: ${esc(r.roomName||chatRoom)}</b> · <span id="chatOnline">${mode=='local'?'Cuentas en este móvil':'En línea ahora'}: ${r.onlineCount||0}</span></p>
+ <div class="muted" id="chatPeople">${(r.online||[]).map(u=>`${countryLabel(u.country)} ${esc(u.name)}`).join(' · ')}</div>
+ </div>
+ <div class="card"><div class="chatbox" id="chatBox">${r.messages.length?r.messages.map(chatMsgHtml).join(''):'<p class="muted" id="chatEmpty">Todavía no hay mensajes en esta sala. Escribe el primero y saluda 👋</p>'}</div>
+ <div class="row" style="margin-top:10px"><input id="chatText" maxlength="500" placeholder="Escribe en la sala ${esc(r.roomName||'')}..." onkeydown="if(event.key=='Enter')chatSend()"><button class="btn" onclick="chatSend()">Enviar</button></div>
+ <p class="muted">Máximo 500 caracteres. Anti-spam: 5 mensajes cada 10 segundos. Sé respetuoso; puedes reportar y bloquear.</p>
+ ${(r.blocked&&r.blocked.length)?`<p><b>Bloqueados:</b> ${r.blocked.map(u=>`${esc(u.name)} <a onclick="chatUnblock(${u.id})">(desbloquear)</a>`).join(' · ')}</p>`:''}
+ </div></div></div>`);
+ chatLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
+ const box=$('#chatBox');if(box)box.scrollTop=box.scrollHeight;
+ if(chatTimer)clearInterval(chatTimer);
+ chatTimer=setInterval(chatPoll,3000);
+}
+async function chatPoll(){if(view!='chat'){if(chatTimer){clearInterval(chatTimer);chatTimer=null}return}
+ try{const r=await api('chatHistory',{room:chatRoom,since:chatLastId});
+  const box=$('#chatBox');if(!box)return;
+  if(r.messages.length){const em=$('#chatEmpty');if(em)em.remove();box.insertAdjacentHTML('beforeend',r.messages.map(chatMsgHtml).join(''));chatLastId=r.messages[r.messages.length-1].id;box.scrollTop=box.scrollHeight}
+  const on=$('#chatOnline');if(on)on.textContent=(mode=='local'?'Cuentas en este móvil':'En línea ahora')+': '+(r.onlineCount||0);
+  const pp=$('#chatPeople');if(pp)pp.textContent=(r.online||[]).map(u=>countryLabel(u.country)+' '+u.name).join(' · ');
+ }catch(e){/* silencio en sondeo, error al enviar */}}
+async function chatSend(){const t=$('#chatText').value.trim();if(!t)return;try{await api('chatSend',{room:chatRoom,text:t});$('#chatText').value='';await chatPoll()}catch(e){alert(e)}}
+async function chatDelete(id){if(confirm('¿Borrar tu mensaje?')){try{await api('chatDelete',{id});chatView(chatRoom)}catch(e){alert(e)}}}
+async function chatReport(id){try{await api('chatReport',{id,reason:'Reportado desde el chat'});alert('Mensaje reportado. Gracias.')}catch(e){alert(e)}}
+async function chatBlock(uid){if(confirm('¿Bloquear a esta persona? No verás sus mensajes del chat.')){try{await api('chatBlock',{uid});chatView(chatRoom)}catch(e){alert(e)}}}
+async function chatUnblock(uid){try{await api('chatUnblock',{uid});chatView(chatRoom)}catch(e){alert(e)}}
+
+function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
+ <div class="card"><h2>Ajustes de mi perfil</h2>${avatar(me,'bigava')}<label class="btn2" style="display:block;text-align:center;margin:8px 0">Cambiar foto de perfil<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingProfilePhoto=v;alert('Foto lista, pulsa Guardar')})"></label>
+ <label>Nombre</label><input id="sname" value="${esc(me.name)}"><label>Estado</label><input id="sstatus" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">
+ <label>Ciudad</label><input id="scity" value="${esc(me.city||'')}"><label>País</label><select id="scountry">${countryOpts(me.country||'ES')}</select><label>Sobre ti</label><textarea id="sbio" rows="3">${esc(me.bio||'')}</textarea>
+ <button class="btn" onclick="saveProfile()">Guardar perfil</button></div>
+ <div class="card"><h2>Contraseña</h2><input id="oldp" type="password" placeholder="Contraseña actual"><input id="newp" type="password" placeholder="Contraseña nueva"><button class="btn2" onclick="changePass()">Cambiar contraseña</button></div>
+ <div class="card"><h2>Conexión</h2><select id="modeSel"><option value="local" ${mode=='local'?'selected':''}>Local en este móvil</option><option value="online" ${mode=='online'?'selected':''}>Online con servidor (otros móviles)</option></select>
+ <input id="serverIn" value="${esc(server)}"><button class="btn2" onclick="saveMode2()">Guardar conexión y salir</button>
+ <p class="muted">Online: la APK se conecta a ese servidor Forti. Si todavía no está desplegado, usa local. Al cambiar de modo tendrás que entrar de nuevo.</p></div>
+ </div></div>`)}
+async function saveProfile(){try{const r=await api('updateProfile',{name:$('#sname').value,status:$('#sstatus').value,city:$('#scity').value,country:$('#scountry').value,bio:$('#sbio').value,photo:pendingProfilePhoto});me=r.me;pendingProfilePhoto='';profile(me.id)}catch(e){alert(e)}}
+async function changePass(){try{await api('changePass',{old:$('#oldp').value,new:$('#newp').value});alert('Contraseña cambiada')}catch(e){alert(e)}}
+function saveMode2(){mode=$('#modeSel').value;server=$('#serverIn').value.trim();localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);logout()}
+(async()=>{try{if(mode=='local'&&localStorage.getItem('forti_local_me')){me=(await api('me')).me;go('inicio')}else if(mode=='online'&&token){me=(await api('me')).me;go('inicio')}else login()}catch(e){login()}})();
+</script></body></html>

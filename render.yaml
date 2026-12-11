@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: forti-pablo
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
