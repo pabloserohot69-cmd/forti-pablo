@@ -872,8 +872,8 @@ def _reset_pool():
 # v19 conectara a ratos según la dirección que eligiera libpq. Se resuelve
 # el hostname SOLO a registros A y se pasa hostaddr=IPv4 manteniendo
 # host=hostname: libpq marca al hostaddr pero usa host para SNI/TLS
-# (Neon enruta por SNI; endpoint= en options se respeta si ya viene en la
-# URL, con libpq>=14 no hace falta añadirlo). Sin A -> DNS normal.
+# (Neon enruta por SNI; v23 options se descarta siempre, ver abajo)
+# Sin A -> DNS normal.
 # Nunca se registra URL, credenciales, hostname completo ni IPs.
 _PG_DNS_CACHE={"host":"","addrs":[],"ts":0}
 _PG_DNS_LOCK=threading.Lock()
@@ -904,7 +904,13 @@ def _pg_conn_kwargs(url=None):
   q.pop(k,None)
  host=(u.hostname or q.pop("host","") or "").strip()
  port=u.port or int(q.pop("port",5432) or 5432)
- kw=dict(q)
+ # v23: el pooler de Neon (PgBouncer) rechaza startup parameters como
+ # options=-c statement_timeout=... (unsupported-startup-parameter) y la
+ # conexión nunca abría. Lista blanca de parámetros libpq seguros: fuera
+ # options (incl. endpoint=, innecesario con SNI), application_name,
+ # search_path, statement_timeout y cualquier clave desconocida/ORM.
+ _SAFE_Q={"sslmode","sslsni","channel_binding","sslrootcert","sslcert","sslkey","target_session_attrs","load_balance_mode","gssencmode"}
+ kw={k:v for k,v in q.items() if k in _SAFE_Q}
  if u.username: kw["user"]=unquote(u.username)
  if u.password: kw["password"]=unquote(u.password)
  dbname=unquote((u.path or "").lstrip("/"))
@@ -962,8 +968,7 @@ def _pg_pool():
     # más en despertar (causa de los despliegues v20 fallidos).
     # Se usa la URL tal cual (pooler de Neon si así está en Render): el
     # pool local es pequeño (5) para no saturar el pooler.
-    _ck=_pg_conn_kwargs()
-    _ck.setdefault("options","-c statement_timeout=15000")
+    _ck=_pg_conn_kwargs()  # v23: sin options/startup params (pooler Neon)
     _PG_POOL=ConnectionPool("",min_size=0,max_size=5,
      kwargs={**_ck,"row_factory":dict_row,"connect_timeout":5,
       "keepalives":1,"keepalives_idle":30,"keepalives_interval":10,
@@ -975,9 +980,10 @@ def _pg_pool():
 class _Pg:
  # Adaptador mínimo: el resto del código usa SQL estilo SQLite con ? y lastrowid.
  def __init__(self):
-  self._pool=None; self._dirty=False; self._c=None
+  self._pool=None; self._dirty=False; self._c=None; self._tmo=False
   self._checkout()
  def _checkout(self):
+  self._tmo=False
   try:
    self._pool=_pg_pool(); self._c=self._pool.getconn(timeout=5)
    if getattr(self._c,"closed",0) or getattr(self._c,"broken",False):
@@ -993,13 +999,22 @@ class _Pg:
    except Exception as e2: raise DbConnError(type(e2).__name__)
  def _discard(self):
   # Devuelve la conexión muerta al pool marcada para cerrar: no se reutiliza.
-  c,self._c=self._c,None
+  c,self._c=self._c,None; self._tmo=False
   if c is None: return
   try:
    if self._pool is not None: self._pool.putconn(c,close=True)
    else: c.close()
   except Exception: pass
  def _run(self,q,params):
+  if not self._tmo:
+   # v23: timeouts DENTRO de la transacción (SET LOCAL), compatibles con
+   # PgBouncer transaction mode; nunca como startup parameter options.
+   # psycopg abre transacción con la primera sentencia: SET LOCAL vale
+   # para toda ella y se limpia solo al commit/rollback, sin filtrarse
+   # a la siguiente conexión del pooler.
+   self._c.execute("SET LOCAL statement_timeout=15000")
+   self._c.execute("SET LOCAL lock_timeout=10000")
+   self._tmo=True
   m=re.match(r"(?is)\s*INSERT INTO (\w+)",q); lastrowid=None
   if m and m.group(1).lower() in _ID_TABLES and "RETURNING" not in q.upper():
    q=q.rstrip().rstrip(";")+" RETURNING id"
@@ -1029,13 +1044,13 @@ class _Pg:
   for stmt in script.split(";"):
    if stmt.strip(): self.execute(stmt)
  def commit(self):
-  try: self._c.commit(); self._dirty=False
+  try: self._c.commit(); self._dirty=False; self._tmo=False
   except Exception as e:
    if _is_conn_error(e): self._discard(); raise DbConnError(type(e).__name__)
    raise
  def close(self):
   if self._c is None: return
-  try: self._c.rollback()
+  try: self._c.rollback(); self._tmo=False
   except Exception:
    self._discard(); return
   c,self._c=self._c,None
@@ -1075,7 +1090,7 @@ def token_uid(c,tok):
    if len(_TOKEN_CACHE)>5000: _TOKEN_CACHE.clear()
    _TOKEN_CACHE[h]=(uid,now+300)
  return uid
-SCHEMA_VERSION=22
+SCHEMA_VERSION=23
 def init():
  c=db()
  # v21 vía rápida: si el esquema ya está aplicado, una sola consulta en vez
@@ -1542,7 +1557,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":22,"dbIpv4":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":23,"dbIpv4":True,"poolerFix":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2682,7 +2697,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":22,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":23,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),

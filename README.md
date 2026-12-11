@@ -1,39 +1,42 @@
-# Monstruito v22 — Neon forzando IPv4
+# Monstruito v23 — pooler Neon sin startup parameters
 
-APK: `monstruito-android-v20.apk` (Monstruito 20.0, versionCode 20; cliente
+APK: `monstruito-android-v21.apk` (Monstruito 21.0, versionCode 21; cliente
 sin cambios de comportamiento, solo versión).
 Servidor: 7 archivos (`server.py`, `index.html`, `Dockerfile`, `render.yaml`,
-`requirements.txt`, `README.md`, `monstruito.webp`). `/health` version 22,
-`dbIpv4:true`, `bootFix:true`, `dbReady`, `dbState`.
+`requirements.txt`, `README.md`, `monstruito.webp`). `/health` version 23,
+`poolerFix:true`, `dbIpv4:true`, `bootFix:true`, `dbReady`, `dbState`.
 
-## Qué falló en v21
-En Render, la conexión a Neon intentaba la dirección IPv6 del pooler,
-inalcanzable desde Render: `dbReady:false`/`waking` durante minutos.
-En v19 conectaba a ratos según la dirección que eligiera libpq.
+## Qué falló en v22
+El pooler de Neon (PgBouncer) rechazaba el startup parameter
+`options=-c statement_timeout=15000` (`unsupported-startup-parameter`):
+la conexión nunca abría y `dbReady` quedaba `false`.
 
-## Arreglo v22 (sin tocar Environment)
-- Se parsea `DATABASE_URL` en memoria (nunca se registra URL, credenciales,
-  hostname completo ni IPs; logger del pool silenciado y errores saneados
-  a solo el tipo de excepción).
-- El hostname se resuelve SOLO a registros A (IPv4, caché 5 min, se
-  invalida al recrear el pool). Se conecta con `hostaddr=<IPv4>` y
-  `host=<hostname>`: libpq marca a la IPv4 pero usa el hostname para
-  SNI/TLS, que es como Neon enruta. Varios A: pares repetidos, libpq
-  prueba el siguiente. Sin registro A: DNS normal (y se descarta un
-  `hostaddr` IPv6 heredado de la URL).
-- Neon: `sslmode=require` forzado si falta o es más débil (se respeta
-  `verify-ca`/`verify-full`), `sslsni=1`, `channel_binding` tal cual
-  venga en la URL. `options=endpoint=...` se respeta si ya viene; con
-  libpq moderno el SNI basta y no se añade.
-- Pooler (`-pooler` o `pgbouncer=true`): `prepare_threshold=None`
-  (PgBouncer transaction mode) y se retira `pgbouncer`/parámetros de ORM
-  que libpq rechaza. Pool local pequeño (5) como en v21.
-- Se mantiene v21 (puerto primero, supervisor, 503 español), v20
-  (aviso no bloqueante, directos) y v19 (media por URL).
+## Arreglo v23 (sin tocar Environment)
+- Lista blanca de parámetros de conexión libpq seguros (`sslmode`,
+  `sslsni`, `channel_binding`, certificados, `target_session_attrs`,
+  `load_balance_mode`, `gssencmode`). Fuera `options` (incluido
+  `endpoint=`, innecesario: Neon enruta por SNI), `application_name`,
+  `search_path`, `statement_timeout` y cualquier clave desconocida/ORM
+  que venga en la URL. Nunca se registra URL, credenciales ni host.
+- Timeouts dentro de la transacción, compatibles con PgBouncer en modo
+  transaction: antes de la primera sentencia de cada transacción,
+  `SET LOCAL statement_timeout=15000` y `SET LOCAL lock_timeout=10000`.
+  Se limpian solos al commit/rollback, sin filtrarse a otra conexión.
+- Se mantiene: IPv4 forzada (v22), puerto primero/bootFix (v21), aviso
+  de conexión no bloqueante y directos (v20), media por URL (v19).
+
+## Pruebas VM
+- Parámetros: URL pooler con `options`/`application_name`/`search_path`/
+  `pgbouncer` -> kwargs sin ninguno, `prepare_threshold=None`, IPv4 y
+  `channel_binding` intactos. PASS.
+- Postgres local real con `options` en la URL: health v23 `dbReady:true`,
+  registro/feed/liveList 200, `SHOW statement_timeout` = 15 s dentro de
+  la transacción y reaplicado tras commit. PASS.
+- DB caída a mitad: login 503 en español; DB vuelve sin reiniciar la
+  app y login OK. PASS.
+- Pendiente: producción Render/Neon y móvil de Pablo.
 
 ## Despliegue
-1. Subir los 7 archivos a la raíz del repo `forti-pablo`.
-2. Render Manual Deploy conservando Environment (`DATABASE_URL` Neon).
-3. Verificar `/health`: `version:22, dbIpv4:true, bootFix:true,
-   persistent:true, db:"postgres"` y `dbReady:true` en segundos.
-4. Pablo instala la APK encima.
+Subir los 7 archivos a la raíz del repo `forti-pablo`, Render Manual
+Deploy conservando Environment, verificar `/health` version 23,
+`poolerFix:true`, `dbReady:true`. Pablo instala la APK encima.
