@@ -1,6 +1,6 @@
-# Monstruito v12
+# Monstruito v14
 
-Servidor Monstruito (antes Onda/Forti, nombre interno heredado en URL/paquete): vídeos, historias, grupos, llamadas, directos, voz y adjuntos. Ver `../README-ONDA-V10.md`. Despliegue: subir los 6 archivos de esta carpeta a la raíz del repo y Manual Deploy en Render; verificar `/health` version 12, service monstruito, mascot true.
+Servidor Monstruito (antes Onda/Forti, nombre interno heredado en URL/paquete): vídeos, historias, grupos, llamadas, directos, voz y adjuntos. Ver `../README-ONDA-V10.md`. Despliegue: subir los 7 archivos (incluye monstruito.webp) de esta carpeta a la raíz del repo y Manual Deploy en Render; verificar `/health` version 14, service monstruito, mascot true.
 
 # Base servidor v8 (v7 + póker online con fichas virtuales)
 
@@ -112,5 +112,5 @@ notificaciones `light`, mensajes incrementales con `since` y ticks
 de leído (`peerRead`). `/health` → `version:9, fast:true, longpoll:true`.
 
 
-## v13 — rediseño móvil moderno
+## v14 — rediseño móvil moderno
 Interfaz móvil moderna (navegación inferior flotante, cabecera compacta con mascota, tarjetas grandes, chat moderno, teclado seguro, claro/oscuro). Health: version 13, modernMobile true. Desplegar tras v12 y verificar en dos móviles.

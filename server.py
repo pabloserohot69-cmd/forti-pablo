@@ -108,6 +108,8 @@ def _call_cleanup(now):
 def _call_push(uid,event):
  e=dict(event); e["ts"]=int(time.time()*1000); e["_exp"]=time.time()
  CALL_EVENTS.setdefault(uid,[]).append(e)
+ try: bump_event(f"call:{uid}")
+ except Exception: pass
 def _live_cleanup(now):
  # Directos: si el anfitrión no da señales en 5 min se cierran; los cerrados
  # se conservan 5 min para liveState/livePoll finales.
@@ -388,7 +390,8 @@ def poker_balance(c,uid):
  return row
 def poker_sync_escrow(c,t):
  for p in t["players"].values():
-  c.execute("UPDATE poker_chips SET escrow=? WHERE uid=?",(max(0,p["stack"]),p["uid"]))
+  if p["uid"]>0:  # los bots (uid negativo) no tienen banca real
+   c.execute("UPDATE poker_chips SET escrow=? WHERE uid=?",(max(0,p["stack"]),p["uid"]))
 def poker_cleanup(now):
  for code in list(POKER_TABLES):
   t=POKER_TABLES[code]
@@ -400,7 +403,8 @@ def poker_new_table(host,private=True):
   if code not in POKER_TABLES: break
  t={"code":code,"host":host,"private":bool(private),"status":"lobby","created":now,"players":{},
     "dealer":None,"handNo":0,"deck":[],"board":[],"stage":"lobby","currentBet":0,"minRaise":POKER_BB,
-    "turn":None,"turnDeadline":0,"acted":set(),"winners":[],"log":[],"emotes":[],"showdown":False}
+    "turn":None,"turnDeadline":0,"acted":set(),"winners":[],"log":[],"emotes":[],"showdown":False,
+    "chat":[],"chatSeq":0,"voicePeers":set(),"voiceSignals":{},"chatTimes":{},"history":[],"botSeq":0}
  POKER_TABLES[code]=t; return t
 def poker_table(code):
  code=str(code or "").strip().upper()[:10]; t=POKER_TABLES.get(code)
@@ -429,6 +433,7 @@ def poker_seat(c,t,uid,buyin):
  return p
 def poker_leave(c,t,uid):
  p=t["players"].get(uid)
+ t.get("voicePeers",set()).discard(uid); t.get("voiceSignals",{}).pop(uid,None)
  if not p: return
  if t["status"]=="playing" and not p["folded"]:
   p["folded"]=True; p["lastAction"]="Se va (retirado)"
@@ -473,6 +478,7 @@ def poker_put(p,amount):
  return amount
 def poker_set_turn(t,uid):
  t["turn"]=uid; t["turnDeadline"]=time.time()+POKER_TURN_SECONDS if uid else 0
+ t["botThinkAt"]=time.time()+1.4
 def poker_start_hand(c,t):
  seated=[p for p in poker_order(t) if not p.get("left")]
  # Fuera fantasmas de la mano anterior y quien se quedó sin fichas (recupera 0).
@@ -530,6 +536,9 @@ def poker_award(c,t,by_fold=False):
    if w: w["amount"]+=gain
    else: winners.append({"uid":p["uid"],"name":p["name"],"amount":gain,"hand":hand_name})
  t["winners"]=winners; t["status"]="showdown"; t["stage"]="showdown"; t["showdown"]=not by_fold
+ t.setdefault("history",[]).append({"handNo":t["handNo"],"board":[poker_card_json(x) for x in t["board"]],
+  "winners":winners,"pot":sum(w["amount"] for w in winners),"ts":int(time.time()*1000)})
+ t["history"]=t["history"][-20:]
  poker_set_turn(t,None)
  for w in winners:
   poker_log(t,f"🏆 {w['name']} gana {w['amount']} fichas"+(f" con {w['hand']}" if w.get("hand") else ""))
@@ -571,8 +580,31 @@ def poker_maybe_advance_stage(c,t):
 def poker_advance(c,t):
  if poker_maybe_finish(c,t): return
  poker_maybe_advance_stage(c,t)
+def poker_bot_act(c,t):
+ p=t["players"].get(t["turn"])
+ if not p or p["uid"]>=0: return
+ to_call=t["currentBet"]-p["bet"]
+ # Fuerza simple: pareja en mano o carta alta = sigue; si no, a veces se retira.
+ ranks=[x[0] for x in p["hole"]]; strong=(len(set(ranks))<len(ranks) or max(ranks or [0])>=12)
+ r=random.random()
+ try:
+  if to_call<=0:
+   if strong and r<0.35 and p["stack"]>40:
+    poker_act(c,t,p["uid"],"raise",min(p["bet"]+p["stack"],t["currentBet"]+40))
+   else: poker_act(c,t,p["uid"],"check",None)
+  elif strong or to_call<=40 or r<0.45:
+   poker_act(c,t,p["uid"],"call",None)
+  else:
+   poker_act(c,t,p["uid"],"fold",None)
+ except Exception:
+  try: poker_act(c,t,p["uid"],"fold",None)
+  except Exception: pass
 def poker_tick(c,t):
  now=time.time()
+ for p in t["players"].values():
+  if p["uid"]<0: p["seen"]=now
+ if t["status"]=="playing" and t["turn"] and t["turn"]<0 and now>t.get("botThinkAt",0):
+  poker_bot_act(c,t); return
  if t["status"]=="playing" and t["turn"] and now>t["turnDeadline"]:
   p=t["players"].get(t["turn"])
   if p and not p["folded"]:
@@ -644,6 +676,7 @@ def poker_state(c,t,me,known_photos=None):
   "minRaiseTo":t["currentBet"]+t["minRaise"],"turn":t["turn"],
   "secondsLeft":max(0,round(t["turnDeadline"]-now)) if t["turn"] else 0,
   "players":players,"winners":t["winners"],"log":t["log"],"emotes":t["emotes"][-12:],
+  "chat":t.get("chat",[])[-50:],"voicePeers":sorted(t.get("voicePeers",[])),"history":t.get("history",[])[-10:],
   "me":me,"myStack":mine["stack"] if mine else 0,
   "toCall":max(0,t["currentBet"]-mine["bet"]) if mine else 0,
   "balance":row["chips"],"escrow":row["escrow"],"blinds":[POKER_SB,POKER_BB],"serverTime":now}
@@ -657,6 +690,16 @@ def clean_room(v):
  if v not in ROOMS: raise ValueError("Sala no válida")
  return v
 WEB=os.path.join(os.path.dirname(__file__),"index.html")
+_WEB_CACHE={}
+def web_asset():
+ # v14: index en memoria, gzip nivel 9 una sola vez, ETag para 304.
+ try: mt=os.path.getmtime(WEB)
+ except Exception: return None
+ if _WEB_CACHE.get("mt")!=mt:
+  b=open(WEB,'rb').read()
+  _WEB_CACHE.clear(); _WEB_CACHE.update(mt=mt,raw=b,gz=gzip.compress(b,9),
+   etag='"'+hashlib.sha256(b).hexdigest()[:24]+'"')
+ return _WEB_CACHE
 class _Row(dict):
  # Fila accesible por nombre (r["name"]) y por posición (r[0]), como sqlite3.Row.
  def __getitem__(self,k):
@@ -681,7 +724,7 @@ class _Pg:
   try:
    if _PG_POOL is None:
     from psycopg_pool import ConnectionPool
-    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,kwargs={"row_factory":dict_row,"connect_timeout":15},open=True)
+    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=2,max_size=10,kwargs={"row_factory":dict_row,"connect_timeout":15},open=True)
    self._pool=_PG_POOL; self._c=_PG_POOL.getconn()
   except Exception:
    self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=15)
@@ -707,6 +750,31 @@ class _Pg:
 def db():
  if USE_PG: return _Pg()
  c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+# v14: conexión perezosa: acciones solo-en-memoria (callPoll, juegos) no tocan Neon.
+class _LazyDb:
+ def __init__(self): self._c=None
+ def _open(self):
+  if self._c is None: self._c=db()
+  return self._c
+ def execute(self,*a,**k): return self._open().execute(*a,**k)
+ def executescript(self,*a,**k): return self._open().executescript(*a,**k)
+ def commit(self):
+  if self._c is not None: self._c.commit()
+ def close(self):
+  if self._c is not None: self._c.close(); self._c=None
+_TOKEN_CACHE={}; _TOKEN_CACHE_LOCK=threading.Lock()
+def token_uid(c,tok):
+ h=hashlib.sha256(tok.encode()).hexdigest(); now=time.time()
+ with _TOKEN_CACHE_LOCK:
+  hit=_TOKEN_CACHE.get(h)
+  if hit and hit[1]>now: return hit[0]
+ r=c.execute("SELECT uid FROM tokens WHERE t=?",(h,)).fetchone()
+ uid=r[0] if r else None
+ if uid:
+  with _TOKEN_CACHE_LOCK:
+   if len(_TOKEN_CACHE)>5000: _TOKEN_CACHE.clear()
+   _TOKEN_CACHE[h]=(uid,now+300)
+ return uid
 def init():
  c=db()
  idcol="BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY" if USE_PG else "INTEGER PRIMARY KEY"
@@ -748,6 +816,14 @@ def init():
  CREATE INDEX IF NOT EXISTS idx_stories_expires ON stories(expires);
  CREATE INDEX IF NOT EXISTS idx_group_members_uid ON group_members(uid);
  CREATE INDEX IF NOT EXISTS idx_saved_uid ON saved(uid,ts);
+ CREATE INDEX IF NOT EXISTS idx_posts_uid_id ON posts(uid,id);
+ CREATE INDEX IF NOT EXISTS idx_comments_kind_target_id ON comments(kind,target,id);
+ CREATE INDEX IF NOT EXISTS idx_notifs_uid_read ON notifs(uid,read);
+ CREATE INDEX IF NOT EXISTS idx_stories_uid_expires ON stories(uid,expires);
+ CREATE INDEX IF NOT EXISTS idx_group_members_group ON group_members(group_id,uid);
+ CREATE INDEX IF NOT EXISTS idx_photos_album ON photos(album,id);
+ CREATE INDEX IF NOT EXISTS idx_tokens_uid ON tokens(uid);
+ CREATE INDEX IF NOT EXISTS idx_msgs_tou_read ON msgs(tou,read,id);
  CREATE TABLE IF NOT EXISTS invites(code TEXT PRIMARY KEY,uid {big},kind TEXT DEFAULT 'app',target TEXT DEFAULT '',uses {big} DEFAULT 0,max_uses {big} DEFAULT 0,expires {big} DEFAULT 0,ts {big});
  CREATE INDEX IF NOT EXISTS idx_invites_uid ON invites(uid,ts);
  CREATE TABLE IF NOT EXISTS push_tokens(uid {big},token TEXT,platform TEXT DEFAULT 'android',ts {big},PRIMARY KEY(uid,token));
@@ -781,6 +857,10 @@ def init():
   "attach_data":"TEXT DEFAULT ''","attach_kind":"TEXT DEFAULT ''","attach_duration":f"{big} DEFAULT 0",
   "reply_to":f"{big} DEFAULT 0","reply_text":"TEXT DEFAULT ''"}
  _add_cols("msgs",_attach_cols); _add_cols("chat_msgs",_attach_cols)
+ c.executescript("""
+ CREATE INDEX IF NOT EXISTS idx_posts_group_id ON posts(group_id,id);
+ CREATE INDEX IF NOT EXISTS idx_posts_shared ON posts(shared_kind,shared_target);
+ """)
  # Los "me gusta" antiguos pasan a reacciones 'like' (sin duplicar).
  c.execute("INSERT OR IGNORE INTO reactions(kind,target,uid,reaction,ts) SELECT kind,target,uid,'like',? FROM likes",(int(time.time()*1000),))
  c.commit(); c.close()
@@ -1060,11 +1140,14 @@ def send_email(to,subject,body):
  except Exception: return False
 class H(BaseHTTPRequestHandler):
  protocol_version="HTTP/1.1"  # keep-alive: no abrir conexión TCP/TLS por sondeo
+ disable_nagle_algorithm=True
  def log_message(self,*a): pass
- def send_bytes(self,b,ctype,extra=None):
+ def send_bytes(self,b,ctype,extra=None,pre_gz=None):
   enc=""
-  if len(b)>800 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
-   b=gzip.compress(b,6); enc="gzip"
+  if pre_gz is not None and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+   b=pre_gz; enc="gzip"
+  elif len(b)>400 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+   b=gzip.compress(b,1); enc="gzip"  # v14: nivel 1, CPU mínima en Render free
   self.send_response(200); self.send_header("Content-Type",ctype)
   if enc: self.send_header("Content-Encoding",enc)
   for k,v in (extra or {}).items(): self.send_header(k,v)
@@ -1080,12 +1163,28 @@ class H(BaseHTTPRequestHandler):
    self.send_bytes(b,"application/json",{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Cache-Control":"no-store"}); return
   self.send_response(code); self.send_header("Content-Type","application/json")
   self.send_header("Access-Control-Allow-Origin","*"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
+ def send_web(self):
+  w=web_asset()
+  if not w: return self.sendj({"error":"No encontrado"},404)
+  if self.headers.get("If-None-Match")==w["etag"]:
+   self.send_response(304); self.send_header("ETag",w["etag"])
+   self.send_header("Cache-Control","public, max-age=60, stale-while-revalidate=86400")
+   self.send_header("Content-Length","0"); self.end_headers(); return
+  self.send_bytes(w["raw"],"text/html;charset=utf-8",
+   {"Cache-Control":"public, max-age=60, stale-while-revalidate=86400","ETag":w["etag"],"Vary":"Accept-Encoding"},
+   pre_gz=w["gz"])
  def do_OPTIONS(self): self.sendj({})
  def do_GET(self):
   p=urlparse(self.path).path
-  if p in ("/","/index.html") and os.path.exists(WEB):
-   b=open(WEB,'rb').read(); self.send_bytes(b,"text/html;charset=utf-8",{"Cache-Control":"no-cache"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":13,"mascot":True,"modernMobile":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+  if p in ("/","/index.html"):
+   self.send_web()
+  elif p=="/monstruito.webp":
+   mp=os.path.join(os.path.dirname(__file__),"monstruito.webp")
+   if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
+   else: self.sendj({"error":"No encontrado"},404)
+  elif p=="/sw.js":
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v14').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":14,"mascot":True,"modernMobile":True,"optimized":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1097,9 +1196,8 @@ class H(BaseHTTPRequestHandler):
     url=self.public_base()+"/invite/"+code
     buf=io.BytesIO(); segno.make(url,error="m").save(buf,kind="svg",scale=6,border=2,dark="#2a1060",light="#ffffff")
     self.send_bytes(buf.getvalue(),"image/svg+xml",{"Cache-Control":"public, max-age=86400"})
-   elif os.path.exists(WEB):
-    b=open(WEB,'rb').read(); self.send_bytes(b,"text/html;charset=utf-8",{"Cache-Control":"no-cache"})
-   else: self.sendj({"error":"No encontrado"},404)
+   else:
+    self.send_web()
   elif p.startswith(("/photo/","/video/","/file/")) and USE_S3:
    # Sirve el objeto del bucket con tipo seguro; Range para vídeo/audio.
    if p.startswith("/photo/"):
@@ -1149,16 +1247,14 @@ class H(BaseHTTPRequestHandler):
    n=int(self.headers.get("Content-Length",0))
    if n>3500000: return self.sendj({"error":"Archivo demasiado grande: vídeo o adjunto máximo unos 2,4 MB"},413)
    d=json.loads(self.rfile.read(n) or b"{}"); a=d.get("action","")
-   c=db(); me=None; pending_deletes=[]; pending_events=[]; known=set(int(x) for x in (d.get('knownPhotos') or []) if str(x).isdigit())
+   c=_LazyDb(); me=None; pending_deletes=[]; pending_events=[]; known=set(int(x) for x in (d.get('knownPhotos') or []) if str(x).isdigit())
    tok=(self.headers.get("Authorization","").replace("Bearer ","") or d.get("token",""))
-   if tok:
-    r=c.execute("SELECT uid FROM tokens WHERE t=?",(hashlib.sha256(tok.encode()).hexdigest(),)).fetchone()
-    if r: me=r[0]
+   if tok: me=token_uid(c,tok)
    def need():
     if not me: raise ValueError("Inicia sesión")
-   if me:
+   if me and a not in ("callPoll","gameState","gameMove","zombieState","zombieMove","pokerState","pokerVoicePoll","livePoll","liveState","typing"):
     _now=time.time()
-    if _now-LAST_SEEN_WRITE.get(me,0)>30:  # throttle: 1 escritura/30 s por usuario
+    if _now-LAST_SEEN_WRITE.get(me,0)>60:  # v14 throttle 60 s
      LAST_SEEN_WRITE[me]=_now
      c.execute("UPDATE users SET last_seen=? WHERE id=?",(int(_now*1000),me))
    def add_online(x):
@@ -1197,6 +1293,9 @@ class H(BaseHTTPRequestHandler):
       has=c.execute("SELECT 1 FROM msgs WHERE id>? AND ((frm=? AND tou=?) OR (frm=? AND tou=?)) LIMIT 1",(since0,me,uid0,uid0,me)).fetchone()
      if not has:
       c.commit(); c.close(); wait_event(key,20); c=db()
+   if me and d.get("wait") and a=="callPoll":
+    with CALL_LOCK: _has=bool(CALL_EVENTS.get(me))
+    if not _has: wait_event(f"call:{me}",20)
    def counts(kind,tid):
     # v10: likes/comentarios/liked de siempre + reactions/myReaction/shares/saved.
     # kind=video se normaliza a su publicación (el vídeo vive en posts).
@@ -1220,6 +1319,32 @@ class H(BaseHTTPRequestHandler):
     x=dict(r)
     x["likes"],x["comments"],x["liked"],x["reactions"],x["myReaction"],x["shares"],x["saved"]=counts(kind,r["id"])
     return x
+   def enrich_many(kind,rows):
+    # v14: contadores de toda la página en 4 consultas (antes ~5 por publicación:
+    # un tablón de 25 hacía >100 viajes a Neon y era lo que más tardaba).
+    rows=[dict(r) for r in rows]
+    if not rows: return rows
+    ck=canon_kind(kind); ids=[r["id"] for r in rows]; ph=",".join("?"*len(ids))
+    react={i:{t:0 for t in REACTION_TYPES} for i in ids}; mine={}
+    for row in c.execute(f"SELECT target,reaction,COUNT(*) FROM reactions WHERE kind=? AND target IN ({ph}) GROUP BY target,reaction",[ck]+ids).fetchall():
+     if row[0] in react and row[1] in react[row[0]]: react[row[0]][row[1]]=row[2]
+    if me:
+     for row in c.execute(f"SELECT target,reaction FROM reactions WHERE kind=? AND uid=? AND target IN ({ph})",[ck,me]+ids).fetchall(): mine[row[0]]=row[1]
+    kinds="('post','video')" if ck=="post" else "(?)"; kpar=[] if ck=="post" else [ck]
+    ncom={i:0 for i in ids}
+    for row in c.execute(f"SELECT target,COUNT(*) FROM comments WHERE kind IN {kinds} AND target IN ({ph}) GROUP BY target",kpar+ids).fetchall():
+     if row[0] in ncom: ncom[row[0]]=row[1]
+    nsh={i:0 for i in ids}
+    for row in c.execute(f"SELECT shared_target,COUNT(*) FROM posts WHERE shared_kind IN {kinds} AND shared_target IN ({ph}) GROUP BY shared_target",kpar+ids).fetchall():
+     if row[0] in nsh: nsh[row[0]]=row[1]
+    saved=set()
+    if me:
+     for row in c.execute(f"SELECT target FROM saved WHERE kind IN {kinds} AND uid=? AND target IN ({ph})",kpar+[me]+ids).fetchall(): saved.add(row[0])
+    for x in rows:
+     x["reactions"]=react[x["id"]]; x["likes"]=react[x["id"]]["like"]
+     x["comments"]=ncom[x["id"]]; x["myReaction"]=mine.get(x["id"])
+     x["liked"]=mine.get(x["id"])=="like"; x["shares"]=nsh[x["id"]]; x["saved"]=x["id"] in saved
+    return rows
    def target_owner(kind,tid):
     ck=canon_kind(kind); tbl="posts" if ck=="post" else "photos"
     r=c.execute(f"SELECT uid{',video' if kind=='video' else ''} FROM {tbl} WHERE id=?",(tid,)).fetchone()
@@ -1298,7 +1423,7 @@ class H(BaseHTTPRequestHandler):
     before_sql=" AND p.id<?" if before else ""; before_params=(before,) if before else ()
     if a=="feed": rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE (p.uid=? OR p.uid IN(SELECT b FROM follows WHERE a=?) OR p.wall=? OR p.group_id IN(SELECT group_id FROM group_members WHERE uid=?)){before_sql} ORDER BY p.id DESC LIMIT 25",(me,me,me,me)+before_params).fetchall()
     else: rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.wall=? AND COALESCE(p.group_id,0)=0{before_sql} ORDER BY p.id DESC LIMIT 25",(int_id(d.get("wall") or me),)+before_params).fetchall()
-    out={"posts":[enrich("post",r) for r in rows]}
+    out={"posts":enrich_many("post",rows)}
    elif a=="createPost":
     need(); photo=d.get("photo","") or ""; video=d.get("video","") or ""; thumb=d.get("thumb","") or ""
     text=clean_text(d.get("text",""),2000)
@@ -1341,10 +1466,10 @@ class H(BaseHTTPRequestHandler):
     notify(c,owner,me,"ha comentado tu "+{"post":"publicación","photo":"foto","video":"vídeo"}[kind],"comments")
     out={"ok":True,"id":cur.lastrowid}
    elif a=="people":
-    need(); q="%"+str(d.get("q",""))+"%"; rows=c.execute("SELECT id,name,bio,city,country,status,photo,last_seen FROM users WHERE name LIKE ? OR city LIKE ? OR country LIKE ? ORDER BY name LIMIT 100",(q,q,q)).fetchall()
+    need(); q="%"+str(d.get("q",""))+"%"; rows=c.execute("SELECT u.id,u.name,u.bio,u.city,u.country,u.status,u.photo,u.last_seen,EXISTS(SELECT 1 FROM follows f WHERE f.a=? AND f.b=u.id) AS following FROM users u WHERE u.name LIKE ? OR u.city LIKE ? OR u.country LIKE ? ORDER BY u.name LIMIT 30",(me,q,q,q)).fetchall()
     out={"people":[]}
     for r in rows:
-     x=add_online(dict(r)); x["following"]=bool(c.execute("SELECT 1 FROM follows WHERE a=? AND b=?",(me,r["id"])).fetchone()); out["people"].append(x)
+     x=add_online(dict(r)); x["following"]=bool(x["following"]); out["people"].append(x)
    elif a=="profile":
     need(); uid=int(d.get("uid") or me); r=c.execute("SELECT id,name,bio,city,country,status,photo,ts,last_seen,frame FROM users WHERE id=?",(uid,)).fetchone()
     if not r: raise ValueError("Usuario no encontrado")
@@ -1352,7 +1477,7 @@ class H(BaseHTTPRequestHandler):
     out={"user":add_online(dict(r)),"followers":c.execute("SELECT COUNT(*) FROM follows WHERE b=?",(uid,)).fetchone()[0],"followingCount":c.execute("SELECT COUNT(*) FROM follows WHERE a=?",(uid,)).fetchone()[0],
      "following":bool(c.execute("SELECT 1 FROM follows WHERE a=? AND b=?",(me,uid)).fetchone()),
      "friends":[dict(x) for x in c.execute("SELECT u.id,u.name,u.photo FROM follows f JOIN users u ON u.id=f.b WHERE f.a=? LIMIT 30",(uid,)).fetchall()],
-     "photos":[enrich("photo",x) for x in c.execute("SELECT * FROM photos WHERE uid=? ORDER BY ts DESC LIMIT 30",(uid,)).fetchall()] if can_access(c,me,uid,"privacy_photos") else []}
+     "photos":enrich_many("photo",c.execute("SELECT * FROM photos WHERE uid=? ORDER BY ts DESC LIMIT 30",(uid,)).fetchall()) if can_access(c,me,uid,"privacy_photos") else []}
    elif a=="follow":
     need(); uid=int(d["uid"])
     if uid==me: raise ValueError("No puedes seguirte a ti mismo")
@@ -1384,7 +1509,7 @@ class H(BaseHTTPRequestHandler):
     if _owner and not can_access(c,me,int(_owner),"privacy_photos"): raise ValueError("Las fotos de esta persona son privadas")
     if album: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE album=? ORDER BY ts DESC",(album,)).fetchall()
     else: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE p.uid=? ORDER BY ts DESC",(uid or me,)).fetchall()
-    out={"photos":[enrich("photo",r) for r in rows]}
+    out={"photos":enrich_many("photo",rows)}
    elif a=="deletePhoto":
     need(); pid=int_id(d.get("id"))
     r=c.execute("SELECT photo FROM photos WHERE id=? AND uid=?",(pid,me)).fetchone()
@@ -1441,10 +1566,13 @@ class H(BaseHTTPRequestHandler):
    elif a=="notifications":
     need()
     if d.get("light"):
-     latest=c.execute("SELECT n.id,n.text,n.ts,u.name FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY n.id DESC LIMIT 1",(me,)).fetchone()
-     out={"unread":c.execute("SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0",(me,)).fetchone()[0],
-          "unreadMsgs":c.execute("SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0",(me,)).fetchone()[0],
-          "latest":{"id":latest[0],"text":latest[1],"ts":latest[2],"uname":latest[3]} if latest else None}
+     latest=c.execute("SELECT n.id,n.text,n.ts,u.name,(SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0),(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0) FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY n.id DESC LIMIT 1",(me,me,me)).fetchone()
+     if latest:
+      out={"unread":latest[4],"unreadMsgs":latest[5],
+           "latest":{"id":latest[0],"text":latest[1],"ts":latest[2],"uname":latest[3]}}
+     else:
+      r=c.execute("SELECT (SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0),(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0)",(me,me)).fetchone()
+      out={"unread":r[0],"unreadMsgs":r[1],"latest":None}
     else:
      rows=c.execute("SELECT n.*,u.name uname,u.photo uphoto FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY ts DESC LIMIT 50",(me,)).fetchall()
      out={"notifications":[dict(r) for r in rows],"unread":sum(1 for r in rows if not r["read"])}
@@ -1660,7 +1788,7 @@ class H(BaseHTTPRequestHandler):
        c.execute("INSERT INTO zombie_records(uid,best_wave,best_score,ts) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET best_wave=MAX(best_wave,excluded.best_wave),best_score=MAX(best_score,excluded.best_score),ts=excluded.ts",(me,r["wave"],pl["score"],int(time.time()*1000))) if not USE_PG else c.execute("INSERT INTO zombie_records(uid,best_wave,best_score,ts) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET best_wave=GREATEST(zombie_records.best_wave,EXCLUDED.best_wave),best_score=GREATEST(zombie_records.best_score,EXCLUDED.best_score),ts=EXCLUDED.ts",(me,r["wave"],pl["score"],int(time.time()*1000)))
        rec=c.execute("SELECT best_wave,best_score FROM zombie_records WHERE uid=?",(me,)).fetchone()
        out={"ok":True,"zombie":st,"code":r["code"],"record":{"bestWave":rec[0] if rec else 0,"bestScore":rec[1] if rec else 0}}
-   elif a in ("pokerBalance","pokerRefill","pokerCreate","pokerQuick","pokerJoin","pokerList","pokerState","pokerStart","pokerAct","pokerEmote","pokerLeave"):
+   elif a in ("pokerBalance","pokerRefill","pokerCreate","pokerQuick","pokerJoin","pokerList","pokerState","pokerStart","pokerAct","pokerEmote","pokerLeave","pokerChat","pokerBotAdd","pokerBotRemove","pokerVoiceJoin","pokerVoiceLeave","pokerVoiceSignal","pokerVoicePoll"):
     need()
     with POKER_LOCK:
      now=time.time(); poker_cleanup(now)
@@ -1709,6 +1837,52 @@ class H(BaseHTTPRequestHandler):
        poker_tick(c,t)
        poker_act(c,t,me,str(d.get("move","")),d.get("amount"))
        out={"poker":poker_state(c,t,me,d.get("knownPhotos"))}
+      elif a in ("pokerBotAdd","pokerBotRemove"):
+       if t["host"]!=me: raise ValueError("Solo quien creó la mesa puede añadir bots")
+       if a=="pokerBotAdd":
+        if t["status"]=="playing": raise ValueError("Añade bots entre manos, no con una mano en curso")
+        if len([x for x in t["players"].values() if not x.get("left")])>=6: raise ValueError("La mesa está llena (máximo 6)")
+        t["botSeq"]=t.get("botSeq",0)+1; buid=-t["botSeq"]
+        seat=next(i for i in range(6) if i not in [x["seat"] for x in t["players"].values()])
+        names=["Bot Monstruito","Bot Estrella","Bot Burbuja","Bot Zombi","Bot Arena"]
+        t["players"][buid]={"uid":buid,"name":"🤖 "+names[(t["botSeq"]-1)%len(names)],"photo":"","country":"OT",
+         "seat":seat,"stack":1000,"hole":[],"bet":0,"betHand":0,"folded":False,"allin":False,
+         "seen":now,"lastAction":"Bot de práctica"}
+        poker_log(t,f"{t['players'][buid]['name']} se sienta (bot de práctica, fichas virtuales)")
+       else:
+        bots=[x for x in t["players"].values() if x["uid"]<0]
+        if not bots: raise ValueError("No hay bots en la mesa")
+        if t["status"]=="playing": raise ValueError("Quita bots entre manos")
+        b=bots[-1]; del t["players"][b["uid"]]; poker_log(t,f"{b['name']} se levanta")
+       out={"poker":poker_state(c,t,me,d.get("knownPhotos"))}
+      elif a=="pokerChat":
+       text=clean_text(d.get("text",""),300,required=True,label="un mensaje")
+       times=[x for x in t["chatTimes"].get(me,[]) if now-x<10]
+       if times and now-times[-1]<0.8: raise ValueError("Vas muy rápido. Espera un segundo (anti-spam)")
+       if len(times)>=6: raise ValueError("Vas muy rápido. Espera unos segundos (anti-spam)")
+       times.append(now); t["chatTimes"][me]=times; t["chatSeq"]+=1
+       msg={"seq":t["chatSeq"],"uid":me,"name":t["players"][me]["name"],
+            "photo":t["players"][me].get("photo",""),"text":text,"ts":int(now*1000)}
+       t["chat"].append(msg); t["chat"]=t["chat"][-100:]
+       out={"ok":True,"msg":msg,"poker":poker_state(c,t,me,d.get("knownPhotos"))}
+      elif a=="pokerVoiceJoin":
+       t["voicePeers"].add(me)
+       out={"ok":True,"voicePeers":sorted(t["voicePeers"]),"poker":poker_state(c,t,me,d.get("knownPhotos"))}
+      elif a=="pokerVoiceLeave":
+       t["voicePeers"].discard(me); t["voiceSignals"].pop(me,None)
+       out={"ok":True,"voicePeers":sorted(t["voicePeers"])}
+      elif a=="pokerVoiceSignal":
+       if me not in t["voicePeers"]: raise ValueError("Activa la voz de la mesa primero")
+       to=int_id(d.get("to"),"Destinatario no válido")
+       if to==me or to not in t["voicePeers"] or to not in t["players"]:
+        raise ValueError("Esa persona no está en la voz de la mesa")
+       data=clean_payload(d.get("data"),20000,"la señal de voz")
+       q=t["voiceSignals"].setdefault(to,[]); q.append({"from":me,"data":data})
+       t["voiceSignals"][to]=q[-60:]
+       out={"ok":True}
+      elif a=="pokerVoicePoll":
+       out={"ok":True,"signals":t["voiceSignals"].pop(me,[]),
+            "voicePeers":sorted(t["voicePeers"])}
       elif a=="pokerEmote":
        text=str(d.get("text","")).strip()
        if text not in POKER_EMOTES: raise ValueError("Emote no válido")
@@ -1785,7 +1959,7 @@ class H(BaseHTTPRequestHandler):
      gid=int_id(d.get("group")); group_row(gid)
      if not c.execute("SELECT 1 FROM group_members WHERE group_id=? AND uid=?",(gid,me)).fetchone(): raise ValueError("Únete al grupo para ver sus publicaciones")
      rows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.group_id=? ORDER BY p.ts DESC LIMIT 50",(gid,)).fetchall()
-     out={"posts":[enrich("post",r) for r in rows],"group":group_row(gid)}
+     out={"posts":enrich_many("post",rows),"group":group_row(gid)}
     elif a=="createGroupPost":
      gid=int_id(d.get("group")); group_row(gid)
      if not c.execute("SELECT 1 FROM group_members WHERE group_id=? AND uid=?",(gid,me)).fetchone(): raise ValueError("Solo los miembros pueden publicar en el grupo")
@@ -1826,8 +2000,8 @@ class H(BaseHTTPRequestHandler):
       phrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM photos p JOIN users u ON u.id=p.uid WHERE p.caption LIKE ? ORDER BY p.ts DESC LIMIT 30",(like,)).fetchall()
       vrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE COALESCE(p.video,'')<>'' AND p.text LIKE ? ORDER BY p.ts DESC LIMIT 30",(like,)).fetchall()
       out={"people":people,"groups":[group_dict(r) for r in grows],
-           "posts":[enrich("post",r) for r in prows],"photos":[enrich("photo",r) for r in phrows],
-           "videos":[enrich("post",r) for r in vrows]}
+           "posts":enrich_many("post",prows),"photos":enrich_many("photo",phrows),
+           "videos":enrich_many("post",vrows)}
     elif a in ("callStart","callPoll","callAnswer","callIce","callEnd","callState"):
      # Señalización WebRTC en memoria, solo entre los dos participantes.
      with CALL_LOCK:
@@ -2047,7 +2221,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":13,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":14,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2274,4 +2448,6 @@ class H(BaseHTTPRequestHandler):
 if __name__=="__main__":
  init(); threading.Thread(target=push_worker,daemon=True).start()
  port=int(os.environ.get("PORT","8765")); print("Monstruito en",port,flush=True)
- srv=ThreadingHTTPServer(("0.0.0.0",port),H); srv.daemon_threads=True; srv.serve_forever()
+ class _Srv(ThreadingHTTPServer):
+  daemon_threads=True; request_queue_size=128; allow_reuse_address=True
+ srv=_Srv(("0.0.0.0",port),H); srv.serve_forever()
