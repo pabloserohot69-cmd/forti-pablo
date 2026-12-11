@@ -8,11 +8,11 @@
 # sin S3 se guardan como data URI base64 en la DB, como en v6. Las fotos antiguas
 # base64 se siguen viendo en ambos modos. Claves S3 solo en variables de entorno
 # del servidor (Render Environment), nunca en GitHub ni en la APK.
-import os, json, sqlite3, traceback, hashlib, hmac, secrets, base64, time, math, random, threading, re, io, gzip
+import os, json, logging, sqlite3, traceback, hashlib, hmac, secrets, base64, time, math, random, threading, re, io, gzip, socket, ipaddress
 import urllib.request, urllib.error
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, quote
+from urllib.parse import urlparse, quote, parse_qsl, unquote
 try:
  from PIL import Image
 except Exception:
@@ -862,11 +862,85 @@ SAFE_RETRY_ACTIONS={"login","me","feed","profilePosts","chatHistory","chatRooms"
  "pokerBalance","liveList","typing"}
 def _reset_pool():
  global _PG_POOL
+ with _PG_DNS_LOCK: _PG_DNS_CACHE.update(host="",addrs=[],ts=0)
  with _PG_POOL_LOCK:
   old,_PG_POOL=_PG_POOL,None
  if old is not None:
   try: old.close()
   except Exception: pass
+# v22: Render no alcanza la IPv6 de Neon (dbReady:false minutos) aunque
+# v19 conectara a ratos según la dirección que eligiera libpq. Se resuelve
+# el hostname SOLO a registros A y se pasa hostaddr=IPv4 manteniendo
+# host=hostname: libpq marca al hostaddr pero usa host para SNI/TLS
+# (Neon enruta por SNI; endpoint= en options se respeta si ya viene en la
+# URL, con libpq>=14 no hace falta añadirlo). Sin A -> DNS normal.
+# Nunca se registra URL, credenciales, hostname completo ni IPs.
+_PG_DNS_CACHE={"host":"","addrs":[],"ts":0}
+_PG_DNS_LOCK=threading.Lock()
+def _resolve_ipv4(host,port):
+ now=time.time()
+ with _PG_DNS_LOCK:
+  if _PG_DNS_CACHE["host"]==host and _PG_DNS_CACHE["addrs"] and now-_PG_DNS_CACHE["ts"]<300:
+   return list(_PG_DNS_CACHE["addrs"])
+ addrs=[]
+ try:
+  for fam,typ,proto,canon,sockaddr in socket.getaddrinfo(host,port,socket.AF_INET,socket.SOCK_STREAM):
+   ip=sockaddr[0]
+   try:
+    if ipaddress.ip_address(ip).version==4 and ip not in addrs: addrs.append(ip)
+   except Exception: pass
+ except Exception:
+  addrs=[]
+ if addrs:
+  with _PG_DNS_LOCK: _PG_DNS_CACHE.update(host=host,addrs=list(addrs),ts=now)
+ return addrs
+def _pg_conn_kwargs(url=None):
+ u=urlparse(url or DATABASE_URL)
+ q={}
+ for k,v in parse_qsl(u.query,keep_blank_values=True): q[k]=v
+ # Parámetros de ORM (Prisma etc.) que libpq rechaza como opción inválida.
+ pgbouncer_flag=str(q.pop("pgbouncer","")).lower() in ("1","true","yes")
+ for k in ("connection_limit","pool_timeout","schema","statement_cache_size","prepared_statement_cache_size"):
+  q.pop(k,None)
+ host=(u.hostname or q.pop("host","") or "").strip()
+ port=u.port or int(q.pop("port",5432) or 5432)
+ kw=dict(q)
+ if u.username: kw["user"]=unquote(u.username)
+ if u.password: kw["password"]=unquote(u.password)
+ dbname=unquote((u.path or "").lstrip("/"))
+ if dbname: kw["dbname"]=dbname
+ is_neon=host.endswith(".neon.tech")
+ label=host.split(".")[0] if host else ""
+ is_pooler=pgbouncer_flag or label.endswith("-pooler")
+ if host: kw["host"]=host
+ kw["port"]=port
+ # IPv4 forzada solo si host es nombre (no IP ni socket Unix).
+ addrs=[]
+ if host and not host.startswith("/"):
+  try: ipaddress.ip_address(host)
+  except Exception: addrs=_resolve_ipv4(host,port)
+ if addrs:
+  # Varios A: pares host/hostaddr repetidos, libpq prueba el siguiente
+  # si uno no responde; SNI sigue siendo el hostname en todos.
+  kw["host"]=",".join([host]*len(addrs))
+  kw["hostaddr"]=",".join(addrs)
+  kw["port"]=",".join([str(port)]*len(addrs))
+ elif "hostaddr" in kw:
+  # hostaddr heredado de la URL: si es IPv6 y no hay A, se descarta para
+  # que libpq resuelva por DNS normal en vez de marcar la IPv6 muerta.
+  try:
+   if ipaddress.ip_address(str(kw["hostaddr"]).split(",")[0]).version==6: kw.pop("hostaddr",None)
+  except Exception: pass
+ if is_neon:
+  if kw.get("sslmode") not in ("require","verify-ca","verify-full"): kw["sslmode"]="require"
+  kw.setdefault("sslsni","1")
+  # channel_binding se respeta tal cual venga (require en URLs Neon
+  # actuales); no se inventa si falta por compatibilidad libpq.
+ kw["connect_timeout"]=5
+ if is_pooler:
+  # PgBouncer transaction mode: sin prepared statements de sesión.
+  kw["prepare_threshold"]=None
+ return kw
 def _pg_pool():
  global _PG_POOL
  if _PG_POOL is not None and getattr(_PG_POOL,"closed",False): _reset_pool()
@@ -874,6 +948,7 @@ def _pg_pool():
   with _PG_POOL_LOCK:
    if _PG_POOL is None:
     from psycopg_pool import ConnectionPool
+    logging.getLogger("psycopg.pool").setLevel(logging.CRITICAL)  # sus logs traen IP/host
     # v16: Neon suspende tras ~5 min y cierra el SSL de conexiones ociosas
     # del pool -> "consuming input failed: SSL connection has been closed".
     # check valida cada conexión al sacarla (SELECT 1, descarta muertas),
@@ -887,10 +962,12 @@ def _pg_pool():
     # más en despertar (causa de los despliegues v20 fallidos).
     # Se usa la URL tal cual (pooler de Neon si así está en Render): el
     # pool local es pequeño (5) para no saturar el pooler.
-    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=0,max_size=5,
-     kwargs={"row_factory":dict_row,"connect_timeout":5,
+    _ck=_pg_conn_kwargs()
+    _ck.setdefault("options","-c statement_timeout=15000")
+    _PG_POOL=ConnectionPool("",min_size=0,max_size=5,
+     kwargs={**_ck,"row_factory":dict_row,"connect_timeout":5,
       "keepalives":1,"keepalives_idle":30,"keepalives_interval":10,
-      "keepalives_count":3,"options":"-c statement_timeout=15000"},
+      "keepalives_count":3},
      check=ConnectionPool.check_connection,
      max_idle=60,max_lifetime=300,timeout=5,reconnect_timeout=3600,open=False)
     _PG_POOL.open(wait=False)
@@ -906,14 +983,14 @@ class _Pg:
    if getattr(self._c,"closed",0) or getattr(self._c,"broken",False):
     self._discard(); self._c=self._pool.getconn(timeout=5)
   except Exception as e:
-   if _is_conn_error(e): raise DbConnError(str(e))
+   if _is_conn_error(e): raise DbConnError(type(e).__name__)
    # Solo si el pool no existe (falta psycopg_pool): conexión directa corta.
    # Si el pool existe pero Neon no responde NO se reintenta por directo:
    # eso duplicaba la espera y saltaba el pooler.
    if type(e).__name__ not in ("ImportError","ModuleNotFoundError"):
-    raise DbConnError(str(e))
-   try: self._pool=None; self._c=psycopg.connect(DATABASE_URL,row_factory=dict_row,connect_timeout=5)
-   except Exception as e2: raise DbConnError(str(e2))
+    raise DbConnError(type(e).__name__)
+   try: self._pool=None; self._c=psycopg.connect(**_pg_conn_kwargs(),row_factory=dict_row,connect_timeout=5)
+   except Exception as e2: raise DbConnError(type(e2).__name__)
  def _discard(self):
   # Devuelve la conexión muerta al pool marcada para cerrar: no se reutiliza.
   c,self._c=self._c,None
@@ -946,7 +1023,7 @@ class _Pg:
     # petición (login/lecturas: el caso de la captura); si las hubo, se
     # aborta limpio y do_POST decide reintento entero si es seguro.
     self._discard()
-    if self._dirty or intento==3: raise DbConnError(str(e))
+    if self._dirty or intento==3: raise DbConnError(type(e).__name__)
     time.sleep(0.3*intento); self._checkout()
  def executescript(self,script):
   for stmt in script.split(";"):
@@ -954,7 +1031,7 @@ class _Pg:
  def commit(self):
   try: self._c.commit(); self._dirty=False
   except Exception as e:
-   if _is_conn_error(e): self._discard(); raise DbConnError(str(e))
+   if _is_conn_error(e): self._discard(); raise DbConnError(type(e).__name__)
    raise
  def close(self):
   if self._c is None: return
@@ -998,7 +1075,7 @@ def token_uid(c,tok):
    if len(_TOKEN_CACHE)>5000: _TOKEN_CACHE.clear()
    _TOKEN_CACHE[h]=(uid,now+300)
  return uid
-SCHEMA_VERSION=21
+SCHEMA_VERSION=22
 def init():
  c=db()
  # v21 vía rápida: si el esquema ya está aplicado, una sola consulta en vez
@@ -1465,7 +1542,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":21,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":22,"dbIpv4":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2605,7 +2682,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":21,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":22,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
