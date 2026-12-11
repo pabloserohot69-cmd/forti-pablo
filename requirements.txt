@@ -1,1 +1,2 @@
-psycopg[binary]>=3.2,<4
+psycopg[pool,binary]>=3.2,<4
+Pillow>=10,<12

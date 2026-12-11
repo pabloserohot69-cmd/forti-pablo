@@ -1,61 +1,108 @@
-# Forti servidor (online, persistente v6)
+# Forti servidor v8 (v7 + póker online con fichas virtuales)
 
-Backend en Python + Postgres persistente (Neon) en producción, o SQLite local
-para pruebas. No es el código PHP inseguro de Forti/Nuenti; es implementación
-nueva inspirada en sus pantallas, sin marca TUENTI/NUENTI.
+Backend Python. Cuentas/chat en Postgres persistente (Neon, `DATABASE_URL`)
+o SQLite local para pruebas. Fotos: si hay almacén S3-compatible configurado
+(Cloudflare R2 o Backblaze B2) las fotos nuevas de perfil/tablón/álbumes van
+al bucket y en la DB queda solo la clave; sin S3 se guardan base64 en la DB
+como en v6. Las fotos antiguas base64 se siguen viendo en ambos modos.
+No es el código PHP inseguro de Forti/Nuenti; sin marca TUENTI/NUENTI.
 
-Las fotos se guardan como data URI base64 dentro de la base de datos, así que
-con Postgres persistente también persisten perfil, tablón y álbumes, junto con
-usuarios, sesiones, comentarios, me gusta, amigos, mensajes privados,
-notificaciones y chat por países. Las salas del juego Arena de Estrellas
-siguen en memoria (una partida en curso se pierde si el servidor reinicia,
-pero las cuentas no).
+Capacidad gratis aprox.: Neon 1 GB (cuentas/chat, miles de usuarios) +
+bucket 10 GB (fotos JPEG reducidas a máx. 1080 px, ~150-400 KB cada una:
+unas 25.000-60.000 fotos).
 
-## Persistencia elegida: Neon Postgres (gratis)
+## Aviso importante: R2 pide método de pago; B2 no
 
-- Render Postgres gratis caduca a los 30 días: descartado para cuentas reales.
-- Supabase gratis pausa el proyecto tras 1 semana sin actividad: descartado.
-- Turso gratis (5 GB SQLite) archiva bases inactivas: posible, pero exige
-  cliente libSQL y token propio.
-- **Neon gratis**: sin fecha de caducidad, 1 GB por proyecto, 100 CU-horas/mes,
-  se suspende tras 5 min sin uso y despierta solo con la siguiente consulta.
-  Con fotos base64, 1 GB da para miles de fotos reducidas; si se llena, las
-  escrituras fallan pero los datos no se borran.
+- **Cloudflare R2**: 10 GB/mes gratis, 1M escrituras y 10M lecturas/mes,
+  descarga gratis. PERO activar R2 exige añadir tarjeta o PayPal aunque el
+  uso sea gratis (verificación; si se pasa del límite, cobra). Sin método de
+  pago no hay forma de activarlo.
+- **Backblaze B2 (alternativa sin tarjeta)**: primeros 10 GB gratis sin
+  tarjeta, S3-compatible, descarga gratis hasta 3x lo almacenado al mes.
+  Es la vía recomendada si Pablo no quiere meter tarjeta. El código es el
+  mismo; solo cambian endpoint/región/claves.
+- Tigris: 5 GB gratis sin tarjeta, pero solo 10.000 escrituras/mes.
+
+## Variables de entorno (solo en Render > Environment, nunca en GitHub)
+
+| Variable | R2 | B2 |
+|---|---|---|
+| `DATABASE_URL` | cadena pooled de Neon | igual |
+| `S3_ENDPOINT` | `https://<account_id>.r2.cloudflarestorage.com` | `https://s3.<region>.backblazeb2.com` |
+| `S3_BUCKET` | `forti-fotos` | `forti-fotos` |
+| `S3_ACCESS_KEY_ID` | Access Key ID del token R2 | keyID de la application key |
+| `S3_SECRET_ACCESS_KEY` | Secret Access Key del token R2 | applicationKey |
+| `S3_REGION` | `auto` | la región del bucket, ej. `eu-central-003` |
+| `S3_PUBLIC_BASE_URL` | opcional, ej. `https://pub-<id>.r2.dev` | opcional; vacío = servir vía `/photo/<clave>` |
+
+Sin las variables `S3_*` el servidor funciona como v6 (fotos en DB).
+Las claves nunca van en la APK ni en el cliente: sube el servidor,
+autenticado, tras validar que es imagen real y re-codificar a JPEG
+reducido sin metadatos. Nombre de objeto aleatorio de 128 bits.
+Si `S3_PUBLIC_BASE_URL` está vacía, las fotos se sirven por el propio
+servidor en `/photo/<clave>` (bucket privado); con base pública se sirven
+directas del bucket (bucket público de lectura, ahorra ancho de banda de
+Render). En ambos casos quien tenga la URL puede ver la foto: no subir
+fotos sensibles.
 
 ## Despliegue (lo hace el agente con navegador, cuenta de Pablo)
 
-1. Crear cuenta/proyecto en Neon (login con Google o GitHub, sin tarjeta),
-   proyecto `forti-pablo`, región Europa (Frankfurt si está disponible).
-2. Copiar la cadena de conexión **pooled** de Neon. Es un secreto: va solo en
-   Render > servicio `forti-pablo` > Environment > `DATABASE_URL`.
-   Nunca en GitHub, nunca en el chat.
-3. Subir a la raíz del repo GitHub `forti-pablo`: `server.py`, `index.html`,
-   `Dockerfile`, `render.yaml`, `requirements.txt`, `README.md`.
-4. En Render: Manual Deploy > Deploy latest commit.
-5. Verificar `https://forti-pablo.onrender.com/health` →
-   `{"ok":true,"version":6,"chat":true,"game":true,"persistent":true,"db":"postgres",...}`
-6. Prueba real de persistencia: registrar una cuenta, publicar foto y chat,
-   reiniciar/redeployar el servicio en Render y volver a iniciar sesión con
-   la misma cuenta. Solo entonces se afirma persistencia en producción.
+No desplegar hasta que los despliegues v6 (Neon) y v7 (fotos) estén
+verificados, para no pisarlos. Esta v8 incluye todo lo de v7. Después:
 
-La APK v5 ya sirve: apunta a `https://forti-pablo.onrender.com` y no hay que
-configurar nada en el móvil. Ojo: las cuentas creadas antes de este cambio
-vivían en el SQLite temporal de Render y no se pueden migrar; hay que
-registrarse una vez más tras el despliegue v6, y esa cuenta ya queda guardada.
+1. Bucket: opción sin tarjeta (recomendada): cuenta en Backblaze con el
+   correo/Google de Pablo, crear bucket privado `forti-fotos`, crear
+   application key con acceso solo a ese bucket (lectura/escritura/borrado),
+   anotar endpoint S3 y región que muestra B2.
+   Opción R2: cuenta Cloudflare, activar R2 (pedirá tarjeta/PayPal aunque
+   sea gratis: solo si Pablo acepta meter método de pago), crear bucket
+   `forti-fotos`, crear token API R2 de lectura/escritura sobre ese bucket.
+2. En Render > servicio `forti-pablo` > Environment: pegar las variables
+   `S3_*` de la tabla. Nunca en GitHub ni en el chat.
+3. Subir a la raíz del repo GitHub `forti-pablo`: `server.py`,
+   `index.html`, `Dockerfile`, `render.yaml`, `requirements.txt`,
+   `README.md` (los de esta carpeta v8).
+4. Render: Manual Deploy > Deploy latest commit.
+5. Verificar `https://forti-pablo.onrender.com/health` ->
+   `{"ok":true,"version":8,"chat":true,"game":true,"poker":true,"persistent":true,"db":"postgres","photo_storage":"r2",...}`
+6. Prueba real: registrar/entrar, subir foto de perfil, de tablón y de
+   álbum, verlas desde otra cuenta, redeployar el servicio y comprobar que
+   la cuenta y las fotos siguen. Solo entonces se afirma en producción.
 
-Local (SQLite temporal): `PORT=8765 python3 server.py`
-Local con Postgres: `DATABASE_URL=postgresql://... PORT=8765 python3 server.py`
-(dependencia: `pip install -r requirements.txt`)
+APK: para el póker hace falta la v6 (`forti-android-v6.apk`, versionCode 6),
+porque la interfaz va dentro de la APK. Apunta a
+`https://forti-pablo.onrender.com`, online por defecto, sin configurar nada,
+y se instala encima de la v5. La v5 sigue sirviendo para todo lo demás,
+pero no tiene la pantalla de póker. Ojo: entregar la APK v6 a Pablo solo
+cuando el servidor v8 esté desplegado y verificado; antes, el póker daría
+error de acción no válida contra el servidor v6/v7.
 
-## Chat por países (v3)
+## Póker online (Texas Hold'em, fichas virtuales)
 
-Salas: Internacional, España, México, Argentina, Colombia, Chile, Perú,
-Venezuela, Ecuador, Bolivia, Paraguay, Uruguay, Guatemala, Cuba, República
-Dominicana, Honduras, Nicaragua, El Salvador, Costa Rica, Panamá, Puerto Rico,
-EE. UU., Brasil y Resto del mundo. Presencia en línea (45 s), historial 100
-mensajes, anti-spam 5/10 s, reportar/bloquear/borrar propio.
+- Mesas públicas y privadas con código, 2-6 jugadores, ciegas 10/20,
+  sentarse con 200-2.000 fichas, banca inicial 5.000 y recarga gratuita
+  de 1.000 si la banca baja de 500 (máximo una vez por hora).
+  Sin dinero real ni apuestas reales.
+- Servidor autoritativo: baraja y reparto en servidor, cartas propias
+  privadas (las ajenas solo se revelan en showdown si no se retiraron),
+  flop/turn/river, pasar/igualar/subir/retirarse/all-in, botes laterales,
+  evaluación de manos completa con desempates, turno de 30 s con
+  paso/retirada automática, emotes de lista blanca.
+- Saldo persistente en DB (tabla `poker_chips`): banca fuera de mesa +
+  fichas en mesa en escrow, recuperables si el servidor reinicia y la
+  sala desaparece. Las salas y la mano en curso viven en memoria: si
+  Render reinicia en mitad de una mano, esa mano se pierde (las fichas
+  en pila se recuperan; lo ya apostado en el bote de esa mano, no).
 
-## Juego Arena de Estrellas (v5)
+Local sin S3: `PORT=8765 python3 server.py`
+Local con S3: añadir las variables `S3_*` de arriba.
+Dependencias: `pip install -r requirements.txt` (psycopg + Pillow;
+el cliente S3 es SigV4 con stdlib, sin boto3).
 
-Salas privadas con código y públicas, hasta 8 jugadores, 90 s,
-estrellas/minas/burbujas validadas en servidor.
+## v9: móvil + velocidad
+Long-polling en chat y privados (`wait:1`, máx 20 s, bus de eventos en
+memoria: una sola instancia en Render free), presencia en memoria,
+gzip, keep-alive HTTP/1.1, pool de conexiones Postgres, índices,
+`knownPhotos` (no reenviar avatares base64 ya cacheados),
+notificaciones `light`, mensajes incrementales con `since` y ticks
+de leído (`peerRead`). `/health` → `version:9, fast:true, longpoll:true`.

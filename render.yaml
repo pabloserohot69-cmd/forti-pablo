@@ -6,8 +6,25 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
-      # Cadena de conexión Postgres persistente (Neon, pooled).
-      # sync: false = Render la pide al desplegar el Blueprint y queda
-      # guardada solo en Render, nunca en GitHub.
+      # Cadena de conexión Postgres persistente (Neon, pooled). Solo en Render.
       - key: DATABASE_URL
+        sync: false
+      # Almacén de fotos S3-compatible (Cloudflare R2 o Backblaze B2).
+      # sync: false = se rellenan solo en Render > Environment, nunca en GitHub.
+      # Si se dejan vacías, las fotos siguen guardándose en la DB (modo v6).
+      # R2:  S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com  S3_REGION=auto
+      # B2:  S3_ENDPOINT=https://s3.<region>.backblazeb2.com             S3_REGION=<region>
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        sync: false
+      # Opcional: URL pública del bucket (dominio r2.dev o dominio propio).
+      # Vacía = las fotos se sirven vía el propio servidor en /photo/<clave>.
+      - key: S3_PUBLIC_BASE_URL
         sync: false

@@ -30,6 +30,105 @@ input,textarea,select{width:100%;padding:10px;border:1px solid #9db8ce;border-ra
 .chatmsg.me .chatbubble{background:#cfe8ff}.roomgrid{display:flex;flex-wrap:wrap;gap:6px}.roomgrid button{border:1px solid #9db8ce;background:#eef5fb;color:#125a96;border-radius:14px;padding:7px 10px;cursor:pointer;font-weight:bold}.roomgrid button.on{background:#2373b5;color:#fff}
 .bottomnav{display:none}@media(max-width:720px){.bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#125a96;z-index:6}.bottomnav button{flex:1;background:none;border:0;color:#fff;padding:12px 2px;font-size:11px;font-weight:bold}}
 .connecting{position:fixed;inset:0;background:#125a96e8;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}.connecting .box{background:#fff;border-radius:10px;padding:26px;max-width:420px;text-align:center}.spin{width:42px;height:42px;border:5px solid #cfe8ff;border-top-color:#2373b5;border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.pkhero{background:linear-gradient(135deg,#14532d,#1d7a43 55%,#0b3d20);color:#fff;border-radius:12px;padding:20px;margin-bottom:12px;box-shadow:inset 0 0 0 3px #ffffff22,0 4px 14px #0003}
+.pktable{position:relative;background:radial-gradient(ellipse at center,#2e9e5b 0%,#1d7a43 55%,#0f5529 100%);border:12px solid #6b3f1d;border-radius:50%/42%;min-height:430px;margin:16px 4px;box-shadow:inset 0 0 60px #0008,0 6px 18px #0004;color:#fff}
+@media(max-width:720px){.pktable{min-height:500px;border-width:8px;border-radius:46%/38%}}
+.pkcenter{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);text-align:center;width:92%}
+.pkpot{font-size:19px;font-weight:bold;text-shadow:0 2px 4px #000}.pkstage{opacity:.92;font-size:13px;margin:2px 0 8px}
+.pkboard{display:flex;gap:6px;justify-content:center;min-height:74px}
+.pkcard{width:52px;height:74px;background:linear-gradient(160deg,#fff,#eef1f4);border-radius:7px;color:#111;box-shadow:0 3px 7px #0007;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:bold;line-height:1;animation:pkdeal .35s ease}
+.pkcard .r{font-size:20px}.pkcard .s{font-size:22px}.pkcard.red{color:#c81e1e}
+.pkcard.back{background:repeating-linear-gradient(45deg,#125a96 0 6px,#0d4474 6px 12px);border:3px solid #fff;color:#fff;font-size:20px}
+.pkcard.empty{background:#ffffff22;border:2px dashed #ffffff66;box-shadow:none}
+.pkcard.big{width:62px;height:88px}.pkcard.big .r{font-size:24px}.pkcard.big .s{font-size:27px}
+@keyframes pkdeal{from{transform:translateY(-16px) rotate(-5deg);opacity:0}to{transform:none;opacity:1}}
+.pkseat{position:absolute;width:118px;transform:translate(-50%,-50%);text-align:center;z-index:2}
+.pkseat .who{background:#000000a8;border:2px solid #ffffff55;border-radius:10px;padding:5px 4px;font-size:11px;line-height:1.35}
+.pkseat.turn .who{border-color:#ffd43b;box-shadow:0 0 0 3px #ffd43b88,0 0 18px #ffd43b}
+.pkseat.folded{opacity:.48}.pkseat .avatar{width:40px;height:40px;border-radius:50%;margin:auto}
+.pkseat .nm{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkchips{display:inline-block;background:radial-gradient(circle at 35% 35%,#ffe08a,#e8a812);color:#5a3b00;border:2px dashed #fff3;border-radius:12px;padding:1px 8px;font-weight:bold}
+.pkbet{display:inline-block;background:#c81e1e;color:#fff;border-radius:12px;padding:1px 8px;font-weight:bold;margin-top:2px}
+.pkdealer{display:inline-block;background:#fff;color:#111;border-radius:50%;width:19px;height:19px;line-height:19px;font-weight:bold}
+.pkhole{display:flex;gap:4px;justify-content:center;margin-top:4px}.pkhole .pkcard{width:38px;height:54px}.pkhole .pkcard .r{font-size:15px}.pkhole .pkcard .s{font-size:16px}
+.pkmy{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.pkactions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.pkactions button{font-size:16px;padding:12px 16px;border-radius:9px}
+.pkfold{background:linear-gradient(#e05252,#b91c1c);color:#fff;border:1px solid #7f1d1d;font-weight:bold;cursor:pointer}
+.pkcall{background:linear-gradient(#37b24d,#1d7a43);color:#fff;border:1px solid #14532d;font-weight:bold;cursor:pointer}
+.pkraise{background:linear-gradient(#f2b705,#d97706);color:#fff;border:1px solid #92400e;font-weight:bold;cursor:pointer}
+.pkwinner{background:linear-gradient(135deg,#fff3bf,#ffe08a);border:2px solid #e8a812;border-radius:10px;padding:12px;text-align:center;font-size:16px;margin:10px 0;animation:pkdeal .4s ease}
+.pktimer{height:8px;background:#0006;border-radius:4px;overflow:hidden;margin:6px auto;max-width:320px}.pktimer div{height:100%;background:#ffd43b;transition:width 1s linear}
+
+/* ===== v9: app móvil de verdad ===== */
+:root{--blue:#125a96;--blue2:#2373b5;--bg:#dbe7f3;--card:#fff;--ink:#222;--mut:#667;--line:#d7e5f2;--bubble:#fff;--mine:#cfe8ff;--navh:64px}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,a,input,textarea,select,label.btn2{min-height:44px}
+input,textarea,select{font-size:16px;border-radius:10px} /* 16px = sin zoom raro al tocar */
+.btn,.btn2{border-radius:12px;padding:12px 18px;font-size:15px}
+.avatar{border-radius:50%}
+.topin{padding:6px 12px}.logo{font-size:28px}
+.topicons{margin-left:auto;display:flex;gap:4px}
+.topicons button{position:relative;background:transparent;border:0;color:#fff;font-size:22px;width:48px;height:48px;border-radius:12px;cursor:pointer}
+.topicons .badge{position:absolute;top:2px;right:2px}
+.bottomnav{display:none}
+@media(max-width:820px){
+ .nav{display:none}.side{display:none}.cols{grid-template-columns:1fr}
+ .wrap{padding:10px 8px calc(var(--navh) + env(safe-area-inset-bottom) + 14px);margin:0 auto}
+ .card{border-radius:16px;padding:14px}
+ .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--card);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px #0002}
+ .bottomnav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;font-weight:bold;padding:6px 0 8px;cursor:pointer;position:relative}
+ .bottomnav button .ic{display:block;font-size:23px;line-height:1.15}
+ .bottomnav button.on{color:var(--blue2)}
+ .bottomnav button.on .ic{transform:scale(1.12)}
+ .bottomnav .badge{position:absolute;top:2px;right:calc(50% - 24px)}
+ .grid{grid-template-columns:repeat(3,1fr);gap:6px}.grid img{height:110px;border-radius:10px}
+ .loginhero{margin-top:10px}.hero{padding:20px}.hero .logo{font-size:44px}
+}
+/* Pantallas de conversación a pantalla completa móvil */
+.convwrap{display:flex;flex-direction:column;height:calc(100dvh - 52px - var(--navh) - env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+@media(min-width:821px){.convwrap{height:calc(100dvh - 130px)}}
+.convhead{display:flex;align-items:center;gap:10px;padding:8px 4px}
+.convhead .avatar{width:42px;height:42px}
+.convhead h2{border:0;margin:0;padding:0;font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.backbtn{background:var(--card);border:1px solid var(--line);border-radius:12px;width:48px;font-size:20px;cursor:pointer;color:var(--ink)}
+.chatbox{flex:1;height:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:6px 2px}
+.composer{display:flex;gap:8px;align-items:flex-end;padding:8px 2px;background:var(--bg);position:sticky;bottom:0}
+.composer input{flex:1;margin:0;border-radius:24px;padding:13px 16px;background:var(--card);color:var(--ink)}
+.sendbtn{flex:0 0 52px;width:52px;height:52px;border-radius:50%;border:0;background:var(--blue2);color:#fff;font-size:22px;cursor:pointer}
+.sendbtn:active{transform:scale(.94)}
+.chatmsg{margin:8px 0}.chatmsg .avatar{width:32px;height:32px}
+.chatmsg.me{flex-direction:row-reverse}
+.chatbubble{flex:0 1 auto;max-width:82%;border-radius:18px;border-bottom-left-radius:6px;padding:8px 12px;background:var(--bubble);color:var(--ink)}
+.chatmsg.me .chatbubble{background:var(--mine);border-bottom-left-radius:18px;border-bottom-right-radius:6px}
+.msg{max-width:82%;border-radius:18px;border-bottom-left-radius:6px;padding:9px 13px;background:var(--bubble);color:var(--ink);box-shadow:0 1px 2px #0001;word-break:break-word}
+.msg.me{background:var(--mine);border-bottom-left-radius:18px;border-bottom-right-radius:6px;margin-left:auto}
+.msg .ticks{color:#2e9e4f;font-weight:bold;letter-spacing:-2px}
+.msg .clock{opacity:.6}
+.roomgrid{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 2px;scrollbar-width:none}
+.roomgrid::-webkit-scrollbar{display:none}
+.roomgrid button{flex:0 0 auto;min-height:44px;border-radius:22px;padding:10px 14px}
+.convrow{display:flex;gap:12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;min-height:68px}
+.convrow .avatar{width:52px;height:52px}
+.convrow .grow{flex:1;min-width:0}
+.convrow .last{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.convrow .when{color:var(--mut);font-size:11px;text-align:right}
+.menulist a{display:flex;align-items:center;gap:14px;padding:15px 8px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink)}
+.menulist a .ic{font-size:24px;width:34px;text-align:center}
+.hubgrid{display:grid;grid-template-columns:1fr;gap:12px}
+.hubcard{border-radius:18px;padding:22px;color:#fff;cursor:pointer;border:0;text-align:left;width:100%}
+.hubcard h2{color:#fff;border:0;font-size:22px}
+body.dark{--bg:#0e1622;--card:#182636;--ink:#e8f1f9;--mut:#9db4c8;--line:#2a415a;--bubble:#1e324a;--mine:#14507e;background:#0e1622;color:#e8f1f9}
+body.dark .card{background:var(--card);border-color:var(--line);color:var(--ink)}
+body.dark input,body.dark textarea,body.dark select{background:#101e2e;color:var(--ink);border-color:var(--line)}
+body.dark .btn2{background:#1e324a;color:#bfe3ff;border-color:var(--line)}
+body.dark .muted{color:var(--mut)} body.dark h2{color:#8fc6f2;border-color:var(--line)}
+body.dark .status{background:#2a2a14;color:#ffe9a8;border-color:#554d1e}
+body.dark .ok{background:#14301c;color:#b9f0c2;border-color:#2e6b3e}
+body.dark .roomgrid button{background:#1e324a;color:#bfe3ff;border-color:var(--line)}
+body.dark .roomgrid button.on{background:var(--blue2);color:#fff}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,6 +149,15 @@ if(!localStorage.getItem('forti_v4')){
 }
 let token=localStorage.getItem('forti_token')||'', me=null, view='inicio', curUser=null, curAlbum=null, curPhoto=null, pendingPostPhoto='', pendingProfilePhoto='';
 let chatRoom=localStorage.getItem('forti_chat_room')||'internacional', chatTimer=null, chatLastId=0, chatData=null;
+let chatGen=0, dmGen=0, dmLastId=0, dmPeerRead=0, dmPeer=null, unreadCache={notifs:0,msgs:0}, badgeTimer=null;
+const avatarCache={};
+function cacheAvatar(uid,photo){if(uid&&photo)avatarCache[uid]=photo}
+function fillAvatar(uid,photo){if(photo){cacheAvatar(uid,photo);return photo}return avatarCache[uid]||''}
+const knownPhotoIds=()=>Object.keys(avatarCache).map(Number);
+const hora=ts=>new Date(ts).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+function applyDark(){const d=localStorage.getItem('forti_dark');document.body.classList.toggle('dark',d=='1'||(d==null&&matchMedia('(prefers-color-scheme: dark)').matches))}
+function toggleDark(){const on=!document.body.classList.contains('dark');localStorage.setItem('forti_dark',on?'1':'0');applyDark()}
+applyDark();
 const COUNTRIES=[['ES','🇪🇸 España'],['MX','🇲🇽 México'],['AR','🇦🇷 Argentina'],['CO','🇨🇴 Colombia'],['CL','🇨🇱 Chile'],['PE','🇵🇪 Perú'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['UY','🇺🇾 Uruguay'],['GT','🇬🇹 Guatemala'],['CU','🇨🇺 Cuba'],['DO','🇩🇴 República Dominicana'],['HN','🇭🇳 Honduras'],['NI','🇳🇮 Nicaragua'],['SV','🇸🇻 El Salvador'],['CR','🇨🇷 Costa Rica'],['PA','🇵🇦 Panamá'],['PR','🇵🇷 Puerto Rico'],['US','🇺🇸 Estados Unidos'],['BR','🇧🇷 Brasil'],['OT','🌐 Otro país']];
 const ROOMS=[['internacional','🌍 Internacional'],['espana','🇪🇸 España'],['mexico','🇲🇽 México'],['argentina','🇦🇷 Argentina'],['colombia','🇨🇴 Colombia'],['chile','🇨🇱 Chile'],['peru','🇵🇪 Perú'],['venezuela','🇻🇪 Venezuela'],['ecuador','🇪🇨 Ecuador'],['bolivia','🇧🇴 Bolivia'],['paraguay','🇵🇾 Paraguay'],['uruguay','🇺🇾 Uruguay'],['guatemala','🇬🇹 Guatemala'],['cuba','🇨🇺 Cuba'],['dominicana','🇩🇴 Dominicana'],['honduras','🇭🇳 Honduras'],['nicaragua','🇳🇮 Nicaragua'],['salvador','🇸🇻 El Salvador'],['costarica','🇨🇷 Costa Rica'],['panama','🇵🇦 Panamá'],['puertorico','🇵🇷 Puerto Rico'],['usa','🇺🇸 EE. UU.'],['brasil','🇧🇷 Brasil'],['resto','🌐 Resto del mundo']];
 const countryLabel=c=>(COUNTRIES.find(x=>x[0]==(c||'OT'))||COUNTRIES.at(-1))[1];
@@ -88,8 +196,9 @@ async function localApi(a,d){
  if(a=='photos'){let ps=db.photos.filter(p=>d.album?p.album==d.album:p.uid==(d.uid||myId));return{photos:ps.sort((x,y)=>y.ts-x.ts).map(p=>({...p,uname:uname(p.uid),...counts('photo',p.id)}))}}
  if(a=='deletePhoto'){db.photos=db.photos.filter(p=>!(p.id==d.id&&p.uid==myId));save();return{ok:1}}
  if(a=='conversations')return{people:db.users.filter(u=>u.id!=myId).map(u=>{const ms=db.msgs.filter(m=>(m.frm==myId&&m.tou==u.id)||(m.frm==u.id&&m.tou==myId)).sort((x,y)=>y.ts-x.ts);return{...pub(u),last:ms[0]?.text||'',ts:ms[0]?.ts||0,unread:db.msgs.filter(m=>m.frm==u.id&&m.tou==myId&&!m.read).length}}).sort((x,y)=>y.ts-x.ts)};
- if(a=='messages'){db.msgs.forEach(m=>{if(m.frm==d.uid&&m.tou==myId)m.read=1});save();return{messages:db.msgs.filter(m=>(m.frm==myId&&m.tou==d.uid)||(m.frm==d.uid&&m.tou==myId))}}
- if(a=='sendMsg'){if(!d.text.trim())throw'Escribe un mensaje';db.msgs.push({id:uid(),frm:myId,tou:d.uid,text:d.text.trim(),ts:Date.now(),read:0});notify(d.uid,myId,'te ha enviado un mensaje privado');save();return{ok:1}}
+ if(a=='messages'){db.msgs.forEach(m=>{if(m.frm==d.uid&&m.tou==myId)m.read=1});save();const all=db.msgs.filter(m=>(m.frm==myId&&m.tou==d.uid)||(m.frm==d.uid&&m.tou==myId));return{messages:d.since?all.filter(m=>m.id>d.since):all.slice(-100),peerRead:Math.max(0,...all.filter(m=>m.frm==myId&&m.read).map(m=>m.id))}}
+ if(a=='sendMsg'){if(!d.text.trim())throw'Escribe un mensaje';const m={id:uid(),frm:myId,tou:d.uid,text:d.text.trim(),ts:Date.now(),read:0};db.msgs.push(m);notify(d.uid,myId,'te ha enviado un mensaje privado');save();return{ok:1,id:m.id,ts:m.ts}}
+ if(a=='notifications'&&d.light)return{unread:db.notifs.filter(n=>n.uid==myId&&!n.read).length,unreadMsgs:db.msgs.filter(m=>m.tou==myId&&!m.read).length};
  if(a=='notifications'){const ns=db.notifs.filter(n=>n.uid==myId).sort((x,y)=>y.ts-x.ts).map(n=>({...n,uname:uname(n.frm),uphoto:uphoto(n.frm)}));return{notifications:ns,unread:ns.filter(n=>!n.read).length}}
  if(a=='markNotifs'){db.notifs.forEach(n=>{if(n.uid==myId)n.read=1});save();return{ok:1}}
  if(a=='chatRooms')return{rooms:ROOMS.map(r=>({id:r[0],name:r[1]})),countries:COUNTRIES.map(c=>({code:c[0],name:c[1]}))};
@@ -105,7 +214,7 @@ async function localApi(a,d){
   const blockedIds=db.blocks.filter(b=>b.a==myId).map(b=>b.b);
   const messages=db.chat.filter(m=>m.room==room&&m.id>(d.since||0)&&!blockedIds.includes(m.uid)).slice(-100).map(m=>{const u=db.users.find(x=>x.id==m.uid)||{};return{...m,uname:u.name||'?',uphoto:u.photo||'',ucountry:u.country||'OT',countryName:countryLabel(u.country)}});
   return{room,roomName:(ROOMS.find(r=>r[0]==room)||[])[1],messages,online:db.users.map(u=>({...pub(u),room})),onlineCount:db.users.length,roomCounts:{},blocked:db.blocks.filter(b=>b.a==myId).map(b=>pub(db.users.find(u=>u.id==b.b))).filter(Boolean),local:1}}
- if(a.startsWith('game'))throw'El juego multijugador necesita el modo online';
+ if(a.startsWith('game')||a.startsWith('poker'))throw'Ese juego necesita el modo online';
  throw'Acción no válida';
 }
 let serverAwakeUntil=0;
@@ -126,35 +235,64 @@ async function wakeServer(silent){
 }
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
- const silent=(a=='chatHistory'||a=='notifications'||a=='gameState'||a=='gameMove');
+ const silent=(a=='chatHistory'||a=='messages'||a=='notifications'||a=='gameState'||a=='gameMove'||a=='pokerState');
+ if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  await wakeServer(silent);
  let lastErr=null;
  for(let i=0;i<3;i++){
    try{
      if(!silent&&i>0)showConnecting('Conectando con el servidor, puede tardar hasta un minuto la primera vez');
-     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},30000);
+     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:30000);
      const j=await r.json().catch(()=>({}));if(!silent)hideConnecting();if(!r.ok)throw j.error||'Error del servidor';return j;
    }catch(e){lastErr=e;if(typeof e=='string'&&e!='Error del servidor'){if(!silent)hideConnecting();throw e}serverAwakeUntil=0;if(i<2){await sleep(3000);await wakeServer(silent)}}
  }
  if(!silent)hideConnecting();
  throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
-function avatar(u,cls='avatar'){return u&&u.photo?`<img class="${cls}" src="${u.photo}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#125a96;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
-function header(unread=0){return`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div class="nav">
- ${[['inicio','Inicio'],['juego','🎮 Juego'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'+(unread?` <span class=badge>${unread}</span>`:'')],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
- <button onclick="logout()">Salir</button></div></div></div>
- <div class="bottomnav">${[['inicio','Inicio'],['juego','🎮 Juego'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Avisos']].map(x=>`<button onclick="go('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
-async function shell(html){let un=0;try{un=(await api('notifications')).unread}catch(e){} $('#app').innerHTML=header(un)+`<div class="wrap">${html}</div>`;window.scrollTo(0,0)}
+function avatar(u,cls='avatar'){const ph=u?fillAvatar(u.id,u.photo):'';return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#125a96;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
+function header(unread=0){
+ const tab=(v,ic,label,badge)=>`<button class="${view==v||(v=='jugar'&&(view=='juego'||view=='poker'))||(v=='mas'&&['perfil','gente','notificaciones','ajustes'].includes(view))?'on':''}" onclick="go('${v}')"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+ return`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div class="nav">
+ ${[['inicio','Inicio'],['juego','🎮 Juego'],['poker','🃏 Póker'],['chat','💬 Chat'],['perfil','Perfil'],['fotos','Fotos'],['gente','Gente'],['mensajes','Mensajes'],['notificaciones','Notificaciones'],['ajustes','Ajustes']].map(x=>`<button class="${view==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')}
+ <button onclick="logout()">Salir</button></div>
+ <div class="topicons"><button onclick="go('mensajes')" aria-label="Mensajes">✉️${unreadCache.msgs?`<span class="badge">${unreadCache.msgs}</span>`:''}</button><button onclick="go('notificaciones')" aria-label="Notificaciones">🔔${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button></div></div></div>
+ <div class="bottomnav">${tab('inicio','🏠','Inicio')}${tab('chat','💬','Chat')}${tab('jugar','🎮','Jugar')}${tab('fotos','📷','Fotos')}${tab('mas','☰','Más',unreadCache.msgs+unreadCache.notifs)}</div>`}
+async function refreshBadges(){try{const r=await api('notifications',{light:1});unreadCache={notifs:r.unread||0,msgs:r.unreadMsgs||0};
+ document.querySelectorAll('.bottomnav .badge,.topicons .badge').forEach(e=>e.remove());
+ const bn=document.querySelector('.bottomnav button:last-child');const tot=unreadCache.msgs+unreadCache.notifs;
+ if(bn&&tot)bn.insertAdjacentHTML('beforeend',`<span class="badge">${tot}</span>`);
+ const ti=document.querySelectorAll('.topicons button');
+ if(ti[0]&&unreadCache.msgs)ti[0].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.msgs}</span>`);
+ if(ti[1]&&unreadCache.notifs)ti[1].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.notifs}</span>`);
+}catch(e){}}
+async function shell(html){$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);refreshBadges();
+ if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},30000)}
 function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
- ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
+ ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('poker')">🃏 Póker con amigos</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
  <p class="muted">Modo: ${mode=='local'?'local en este móvil':'online · '+esc(server)}</p></div></div>`}
 function err(e){return`<div class="err">${esc(e)}</div>`}
-async function go(v){if(v!='chat'&&chatTimer){clearInterval(chatTimer);chatTimer=null}if(v!='juego'&&typeof stopGameTimers=='function')stopGameTimers();view=v;try{
- if(v=='inicio')return feed(); if(v=='juego')return game?gameScreen():gameView(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
+async function go(v){chatGen++;dmGen++;if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(v!='juego'&&typeof stopGameTimers=='function')stopGameTimers();if(v!='poker'&&typeof stopPokerTimers=='function')stopPokerTimers();view=v;try{
+ if(v=='inicio')return feed(); if(v=='juego')return game?gameScreen():gameView(); if(v=='poker')return poker?pokerScreen():pokerView(); if(v=='chat')return chatView(chatRoom); if(v=='perfil')return profile(me.id); if(v=='fotos')return albums(me.id);
  if(v=='gente')return people(''); if(v=='mensajes')return conversations(); if(v=='notificaciones')return notifications(); if(v=='ajustes')return settings();
+ if(v=='jugar')return jugarView(); if(v=='mas')return masView();
 }catch(e){shell(err(e))}}
+function jugarView(){view='jugar';shell(`<div class="cols">${side()}<div><div class="hubgrid">
+ <button class="hubcard" style="background:linear-gradient(135deg,#0b2a4a,#2373b5)" onclick="go('juego')"><h2>🎮 Arena de Estrellas</h2><p>Muévete, recoge estrellas y aturde a tus amigos con burbujas. Sala privada con código.</p></button>
+ <button class="hubcard" style="background:linear-gradient(135deg,#14532d,#1d7a44)" onclick="go('poker')"><h2>🃏 Póker con amigos</h2><p>Texas Hold'em con fichas virtuales, sin dinero real. Mesa privada con código.</p></button>
+ </div></div></div>`)}
+function masView(){view='mas';shell(`<div class="cols">${side()}<div><div class="card"><div class="row">${avatar(me)}<div><b>${esc(me.name)}</b><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div></div></div>
+ <div class="menulist">
+ <a onclick="profile(${me.id})"><span class="ic">👤</span>Mi perfil</a>
+ <a onclick="go('mensajes')"><span class="ic">✉️</span>Mensajes privados${unreadCache.msgs?` <span class="badge">${unreadCache.msgs}</span>`:''}</a>
+ <a onclick="go('notificaciones')"><span class="ic">🔔</span>Notificaciones${unreadCache.notifs?` <span class="badge">${unreadCache.notifs}</span>`:''}</a>
+ <a onclick="go('gente')"><span class="ic">👥</span>Gente</a>
+ <a onclick="go('fotos')"><span class="ic">📷</span>Mis fotos y álbumes</a>
+ <a onclick="toggleDark();masView()"><span class="ic">🌙</span>Modo oscuro: ${document.body.classList.contains('dark')?'activado':'desactivado'}</a>
+ <a onclick="go('ajustes')"><span class="ic">⚙️</span>Ajustes</a>
+ <a onclick="logout()"><span class="ic">🚪</span>Salir</a>
+ </div></div></div></div>`)}
 function login(msg=''){view='login';$('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">forti<span>.</span></div><div style="margin-left:auto">La red social de tus amigos</div></div></div>
-<div class="wrap"><div class="loginhero"><div class="hero"><div class="logo">forti.</div><h1>Conecta con tus amigos</h1><p>Tu tablón, tus fotos, tus álbumes, tus comentarios y tus mensajes privados, como la red social clásica de antes.</p><p><span class="pill">Tablón</span><span class="pill">Fotos</span><span class="pill">Álbumes</span><span class="pill">Gente</span><span class="pill">Mensajes</span><span class="pill">💬 Chat por países</span><span class="pill">🎮 Juego con amigos</span></p></div>
+<div class="wrap"><div class="loginhero"><div class="hero"><div class="logo">forti.</div><h1>Conecta con tus amigos</h1><p>Tu tablón, tus fotos, tus álbumes, tus comentarios y tus mensajes privados, como la red social clásica de antes.</p><p><span class="pill">Tablón</span><span class="pill">Fotos</span><span class="pill">Álbumes</span><span class="pill">Gente</span><span class="pill">Mensajes</span><span class="pill">💬 Chat por países</span><span class="pill">🎮 Juego con amigos</span><span class="pill">🃏 Póker online</span></p></div>
 <div><div class="card"><h2>Entra en forti</h2>${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${msg?err(msg):''}<div class="ok">🌐 <b>Online ya activado.</b> Solo regístrate o entra: chat por países, fotos y mensajes con otra gente, sin tocar ajustes.</div><input id="lemail" placeholder="Correo electrónico"><input id="lpass" type="password" placeholder="Contraseña"><button class="btn" style="width:100%" onclick="doLogin()">Entrar</button></div>
 <div class="card"><h2>¿No tienes cuenta? Regístrate</h2><input id="rname" placeholder="Nombre y apellidos"><input id="remail" placeholder="Correo electrónico"><input id="rpass" type="password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select><button class="btn" style="width:100%" onclick="doRegister()">Crear mi cuenta</button>
 <p class="muted">Usa una contraseña única, no la de tu correo ni la del banco.</p></div>
@@ -164,10 +302,10 @@ async function doLogin(){try{
  const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('inicio')}catch(e){login(e)}}
 async function doRegister(){try{
  const r=await api('register',{name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);go('perfil')}catch(e){login(e)}}
-function logout(){if(chatTimer){clearInterval(chatTimer);chatTimer=null}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');login()}
+function logout(){chatGen++;dmGen++;if(chatTimer){clearInterval(chatTimer);chatTimer=null}if(badgeTimer){clearInterval(badgeTimer);badgeTimer=null}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');login()}
 function readPhoto(input,cb){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const max=1080,s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.82))};img.src=URL.createObjectURL(f)}
 function postCard(p){return`<div class="card"><div class="row" style="align-items:flex-start">${avatar({name:p.uname,photo:p.uphoto})}<div><a onclick="profile(${p.uid})"><b>${esc(p.uname)}</b></a>${p.wall!=p.uid?` <span class="muted">en un tablón</span>`:''}<div class="muted">${date(p.ts)}</div></div></div>
- ${p.text?`<p>${esc(p.text)}</p>`:''}${p.photo?`<img class="postimg" src="${p.photo}">`:''}
+ ${p.text?`<p>${esc(p.text)}</p>`:''}${p.photo?`<img class="postimg" loading="lazy" decoding="async" src="${p.photo}">`:''}
  <p><a onclick="likePost(${p.id})">${p.liked?'❤️':'🤍'} Me gusta (${p.likes})</a> · <a onclick="toggleComments('post',${p.id})">💬 Comentarios (${p.comments})</a>${p.uid==me.id?` · <a onclick="delPost(${p.id})">Borrar</a>`:''}</p>
  <div id="com-post-${p.id}"></div></div>`}
 async function feed(){view='inicio';const r=await api('feed');shell(`<div class="cols">${side()}<div>
@@ -215,52 +353,122 @@ async function photoDetail(id,caption,src){shell(`<div class="cols">${side()}<di
  <p><a onclick="likePhoto(${id})">❤️ Me gusta</a> · <a onclick="toggleComments('photo',${id})">💬 Comentarios</a></p><div id="com-photo-${id}"></div>
  <p><a onclick="albums(${curUser||me.id})">← Volver a fotos</a></p></div></div></div>`)}
 async function likePhoto(id){await api('like',{kind:'photo',target:id});alert('Te gusta esta foto')}
-async function conversations(){view='mensajes';const r=await api('conversations');shell(`<div class="cols">${side()}<div><div class="card"><h2>Mensajes privados</h2>
- ${r.people.length?r.people.map(u=>`<div class="row" style="align-items:flex-start;border-bottom:1px solid #edf2f7;padding:10px 0">${avatar(u)}<div><a onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')"><b>${esc(u.name)}</b></a>${u.unread?` <span class="badge">${u.unread}</span>`:''}<div class="muted">${esc(u.last||'Sin mensajes todavía')}</div></div></div>`).join(''):'<p>No hay otras cuentas todavía. En modo local crea otra cuenta en este móvil para probar; en modo online aparecerá la gente del servidor.</p>'}
- </div></div></div>`)}
-async function conversation(uid,name){view='mensajes';curUser=uid;const r=await api('messages',{uid});shell(`<div class="cols">${side()}<div><div class="card"><h2>Conversación con ${esc(name)}</h2>
- ${r.messages.map(m=>`<div class="msg ${m.frm==me.id?'me':''}">${esc(m.text)}<div class="muted">${date(m.ts)}</div></div>`).join('')||'<p class="muted">Todavía no hay mensajes. Escribe el primero.</p>'}
- <div class="row"><input id="msgText" placeholder="Escribe un mensaje privado..."><button class="btn" onclick="sendMsg(${uid},'${esc(name).replace(/'/g,'')}')">Enviar</button></div>
- <p><a onclick="conversations()">← Todas las conversaciones</a></p></div></div></div>`)}
-async function sendMsg(uid,name){try{await api('sendMsg',{uid,text:$('#msgText').value});conversation(uid,name)}catch(e){alert(e)}}
+async function conversations(){view='mensajes';const r=await api('conversations');
+ r.people.forEach(u=>cacheAvatar(u.id,u.photo));
+ shell(`<div class="cols">${side()}<div><div class="card"><h2>✉️ Mensajes</h2>
+ ${r.people.length?r.people.map(u=>`<div class="convrow" onclick="conversation(${u.id},'${esc(u.name).replace(/'/g,'')}')">${avatar(u)}<div class="grow"><b>${esc(u.name)}</b> <span class="muted">${countryLabel(u.country)}</span><div class="last">${esc(u.last||'Sin mensajes todavía. Saluda 👋')}</div></div><div class="when">${u.ts?hora(u.ts):''}${u.unread?`<br><span class="badge">${u.unread}</span>`:''}</div></div>`).join(''):'<p>No hay otras cuentas todavía. En modo local crea otra cuenta en este móvil para probar; en modo online aparecerá la gente del servidor.</p>'}
+ </div></div></div>`);refreshBadges()}
+function dmHtml(m){
+ const mine=m.frm==me.id;
+ const ticks=mine?(m.pending?'<span class="clock">🕐</span>':(m.id<=dmPeerRead?'<span class="ticks">✓✓</span> leído':'<span class="ticks">✓</span> enviado')):'';
+ return`<div class="msg ${mine?'me':''}" ${m.id?`data-mid="${m.id}"`:''} ${m.tmp?`data-tmp="${m.tmp}"`:''}>${esc(m.text)}<div class="muted" style="text-align:right">${hora(m.ts)} ${ticks}</div></div>`}
+function dmScroll(){const b=$('#dmBox');if(b)b.scrollTop=b.scrollHeight}
+function dmAppend(msgs){
+ const box=$('#dmBox');if(!box)return;
+ const em=$('#dmEmpty');if(em&&msgs.length)em.remove();
+ for(const m of msgs){
+  if(m.id&&box.querySelector(`[data-mid="${m.id}"]`))continue;
+  // sustituir el optimista propio por el confirmado
+  if(m.frm==me.id){const tmp=[...box.querySelectorAll('[data-tmp]')].find(e=>e.dataset.text==m.text);if(tmp){tmp.outerHTML=dmHtml(m);continue}}
+  box.insertAdjacentHTML('beforeend',dmHtml(m));
+ }
+ if(msgs.length)dmLastId=Math.max(dmLastId,...msgs.map(m=>m.id||0));
+ dmScroll()}
+function dmRefreshTicks(){document.querySelectorAll('#dmBox .msg.me[data-mid]').forEach(e=>{
+ const id=+e.dataset.mid;const t=e.querySelector('.ticks');if(t)t.outerHTML=id<=dmPeerRead?'<span class="ticks">✓✓</span> leído':'<span class="ticks">✓</span> enviado'})}
+async function conversation(uid,name){view='mensajes';curUser=uid;dmPeer={uid,name};const gen=++dmGen;
+ const r=await api('messages',{uid});dmPeerRead=r.peerRead||0;dmLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
+ shell(`<div class="convwrap">
+ <div class="convhead"><button class="backbtn" onclick="conversations()" aria-label="Volver">←</button>${avatar({id:uid,name,photo:avatarCache[uid]||''})}<h2>${esc(name)}</h2><button class="backbtn" onclick="profile(${uid})" aria-label="Perfil">👤</button></div>
+ <div class="chatbox" id="dmBox">${r.messages.length?r.messages.map(dmHtml).join(''):'<p class="muted" id="dmEmpty" style="text-align:center">Todavía no hay mensajes. Escribe el primero 👋</p>'}</div>
+ <div class="composer"><input id="msgText" placeholder="Escribe un mensaje..." autocomplete="off" enterkeyhint="send" onkeydown="if(event.key=='Enter')sendMsg()"><button class="sendbtn" onclick="sendMsg()" aria-label="Enviar">➤</button></div>
+ </div>`);
+ dmScroll();refreshBadges();
+ const inp=$('#msgText');if(inp)inp.addEventListener('focus',()=>setTimeout(dmScroll,300));
+ dmLoop(uid,gen)}
+async function dmLoop(uid,gen){
+ while(gen==dmGen&&view=='mensajes'&&dmPeer&&dmPeer.uid==uid){
+  if(document.hidden){await sleep(1500);continue}
+  try{
+   const r=await api('messages',mode=='local'?{uid,since:dmLastId}:{uid,since:dmLastId,wait:1});
+   if(gen!=dmGen)return;
+   if((r.peerRead||0)>dmPeerRead){dmPeerRead=r.peerRead;dmRefreshTicks()}
+   if(r.messages.length){dmAppend(r.messages);refreshBadges()}
+   if(mode=='local')await sleep(800);
+  }catch(e){await sleep(1500)}
+ }}
+async function sendMsg(){const inp=$('#msgText');const text=inp.value.trim();if(!text||!dmPeer)return;
+ inp.value='';const tmp='t'+Date.now();
+ const box=$('#dmBox');const em=$('#dmEmpty');if(em)em.remove();
+ box.insertAdjacentHTML('beforeend',dmHtml({frm:me.id,text,ts:Date.now(),pending:1,tmp}));
+ box.querySelector(`[data-tmp="${tmp}"]`).dataset.text=text;dmScroll();
+ try{const r=await api('sendMsg',{uid:dmPeer.uid,text});
+  const el=box.querySelector(`[data-tmp="${tmp}"]`);
+  if(el)el.outerHTML=dmHtml({id:r.id,frm:me.id,text,ts:r.ts||Date.now()});
+  if(r.id)dmLastId=Math.max(dmLastId,r.id);
+ }catch(e){const el=box.querySelector(`[data-tmp="${tmp}"]`);if(el)el.insertAdjacentHTML('beforeend','<div class="err">No se envió. Toca Enviar de nuevo.</div>');inp.value=text;alert(e)}
+ inp.focus()}
 async function notifications(){view='notificaciones';const r=await api('notifications');shell(`<div class="cols">${side()}<div><div class="card"><h2>Notificaciones</h2>
  ${r.notifications.length?r.notifications.map(n=>`<div class="row" style="align-items:flex-start;border-bottom:1px solid #edf2f7;padding:10px 0;${n.read?'':'background:#fffbe8'}">${avatar({name:n.uname,photo:n.uphoto})}<div><a onclick="profile(${n.frm})"><b>${esc(n.uname)}</b></a> ${esc(n.text)}<div class="muted">${date(n.ts)}</div></div></div>`).join(''):'<p>Sin notificaciones.</p>'}
  <p><button class="btn2" onclick="markNotifs()">Marcar todas como leídas</button></p></div></div></div>`)}
 async function markNotifs(){await api('markNotifs');notifications()}
-function chatMsgHtml(m){return`<div class="chatmsg ${m.uid==me.id?'me':''}">${avatar({name:m.uname,photo:m.uphoto})}<div class="chatbubble">
- <a onclick="profile(${m.uid})"><b>${esc(m.uname)}</b></a> <span class="muted">${countryLabel(m.ucountry)} · ${date(m.ts)}</span>
+function chatMsgHtml(m){return`<div class="chatmsg ${m.uid==me.id?'me':''}" data-cid="${m.id||''}" ${m.tmp?`data-tmp="${m.tmp}"`:''}>${avatar({id:m.uid,name:m.uname,photo:m.uphoto})}<div class="chatbubble">
+ ${m.uid!=me.id?`<a onclick="profile(${m.uid})"><b>${esc(m.uname)}</b></a> <span class="muted">${countryLabel(m.ucountry)}</span>`:''}
  <div>${esc(m.text)}</div>
- <div class="muted">${m.uid==me.id?`<a onclick="chatDelete(${m.id})">Borrar</a>`:`<a onclick="chatReport(${m.id})">Reportar</a> · <a onclick="chatBlock(${m.uid})">Bloquear</a> · <a onclick="conversation(${m.uid},'${esc(m.uname).replace(/'/g,'')}')">Privado</a>`}</div>
+ <div class="muted" style="text-align:right">${hora(m.ts)}${m.pending?' 🕐':''}</div>
+ <div class="muted">${m.uid==me.id?(m.id?`<a onclick="chatDelete(${m.id})">Borrar</a>`:''):`<a onclick="chatReport(${m.id})">Reportar</a> · <a onclick="chatBlock(${m.uid})">Bloquear</a> · <a onclick="conversation(${m.uid},'${esc(m.uname).replace(/'/g,'')}')">Privado</a>`}</div>
  </div></div>`}
+function chatAppend(msgs){
+ const box=$('#chatBox');if(!box)return;
+ const em=$('#chatEmpty');if(em&&msgs.length)em.remove();
+ for(const m of msgs){
+  cacheAvatar(m.uid,m.uphoto);
+  if(m.id&&box.querySelector(`[data-cid="${m.id}"]`))continue;
+  if(m.uid==me.id){const tmp=[...box.querySelectorAll('[data-tmp]')].find(e=>e.dataset.text==m.text);if(tmp){tmp.outerHTML=chatMsgHtml(m);continue}}
+  box.insertAdjacentHTML('beforeend',chatMsgHtml(m));
+ }
+ if(msgs.length)chatLastId=Math.max(chatLastId,...msgs.map(m=>m.id||0));
+ box.scrollTop=box.scrollHeight}
 async function chatView(room){view='chat';chatRoom=room||'internacional';localStorage.setItem('forti_chat_room',chatRoom);chatLastId=0;
+ const gen=++chatGen;
  const r=await api('chatHistory',{room:chatRoom});chatData=r;
- shell(`<div class="cols">${side()}<div>
- <div class="card"><h2>💬 Chat para hablar entre países</h2>
- ${mode=='local'?`<div class="ok"><b>Modo local en este móvil:</b> aquí solo hablan las cuentas creadas en este teléfono. No es gente real de otros países todavía. Para chat real entre móviles y países, entra en modo online desde Ajustes &gt; Conexión.</div>`
- :`<div class="ok"><b>Modo online:</b> conectado a ${esc(server)}. Aquí habla la gente registrada en ese servidor, de España, México y otros países.</div>`}
- <p class="muted">Elige sala. Tu país: <b>${countryLabel(me.country)}</b> (cámbialo en Ajustes).</p>
+ (r.online||[]).forEach(u=>cacheAvatar(u.id,u.photo));
+ shell(`<div class="convwrap">
+ <div class="convhead"><h2>💬 ${esc(r.roomName||chatRoom)}</h2><span class="muted" id="chatOnline">🟢 ${r.onlineCount||0} en línea</span></div>
  <div class="roomgrid">${ROOMS.map(x=>`<button class="${x[0]==chatRoom?'on':''}" onclick="chatView('${x[0]}')">${x[1]}${r.roomCounts&&r.roomCounts[x[0]]?' ('+r.roomCounts[x[0]]+')':''}</button>`).join('')}</div>
- <p><b>Sala: ${esc(r.roomName||chatRoom)}</b> · <span id="chatOnline">${mode=='local'?'Cuentas en este móvil':'En línea ahora'}: ${r.onlineCount||0}</span></p>
- <div class="muted" id="chatPeople">${(r.online||[]).map(u=>`${countryLabel(u.country)} ${esc(u.name)}`).join(' · ')}</div>
- </div>
- <div class="card"><div class="chatbox" id="chatBox">${r.messages.length?r.messages.map(chatMsgHtml).join(''):'<p class="muted" id="chatEmpty">Todavía no hay mensajes en esta sala. Escribe el primero y saluda 👋</p>'}</div>
- <div class="row" style="margin-top:10px"><input id="chatText" maxlength="500" placeholder="Escribe en la sala ${esc(r.roomName||'')}..." onkeydown="if(event.key=='Enter')chatSend()"><button class="btn" onclick="chatSend()">Enviar</button></div>
- <p class="muted">Máximo 500 caracteres. Anti-spam: 5 mensajes cada 10 segundos. Sé respetuoso; puedes reportar y bloquear.</p>
- ${(r.blocked&&r.blocked.length)?`<p><b>Bloqueados:</b> ${r.blocked.map(u=>`${esc(u.name)} <a onclick="chatUnblock(${u.id})">(desbloquear)</a>`).join(' · ')}</p>`:''}
- </div></div></div>`);
+ <div class="muted" id="chatPeople" style="padding:2px 4px">${(r.online||[]).map(u=>`${countryLabel(u.country)} ${esc(u.name)}`).join(' · ')}</div>
+ ${mode=='local'?`<div class="ok"><b>Modo local:</b> solo cuentas de este teléfono. Para chat real entre móviles entra online en Ajustes.</div>`:''}
+ <div class="chatbox" id="chatBox">${r.messages.length?r.messages.map(chatMsgHtml).join(''):'<p class="muted" id="chatEmpty" style="text-align:center">Todavía no hay mensajes en esta sala. Escribe el primero y saluda 👋</p>'}</div>
+ <div class="composer"><input id="chatText" maxlength="500" placeholder="Escribe en ${esc(r.roomName||'')}..." autocomplete="off" enterkeyhint="send" onkeydown="if(event.key=='Enter')chatSend()"><button class="sendbtn" onclick="chatSend()" aria-label="Enviar">➤</button></div>
+ ${(r.blocked&&r.blocked.length)?`<p class="muted"><b>Bloqueados:</b> ${r.blocked.map(u=>`${esc(u.name)} <a onclick="chatUnblock(${u.id})">(desbloquear)</a>`).join(' · ')}</p>`:''}
+ </div>`);
  chatLastId=r.messages.length?r.messages[r.messages.length-1].id:0;
  const box=$('#chatBox');if(box)box.scrollTop=box.scrollHeight;
- if(chatTimer)clearInterval(chatTimer);
- chatTimer=setInterval(chatPoll,3000);
-}
-async function chatPoll(){if(view!='chat'){if(chatTimer){clearInterval(chatTimer);chatTimer=null}return}
- try{const r=await api('chatHistory',{room:chatRoom,since:chatLastId});
-  const box=$('#chatBox');if(!box)return;
-  if(r.messages.length){const em=$('#chatEmpty');if(em)em.remove();box.insertAdjacentHTML('beforeend',r.messages.map(chatMsgHtml).join(''));chatLastId=r.messages[r.messages.length-1].id;box.scrollTop=box.scrollHeight}
-  const on=$('#chatOnline');if(on)on.textContent=(mode=='local'?'Cuentas en este móvil':'En línea ahora')+': '+(r.onlineCount||0);
-  const pp=$('#chatPeople');if(pp)pp.textContent=(r.online||[]).map(u=>countryLabel(u.country)+' '+u.name).join(' · ');
- }catch(e){/* silencio en sondeo, error al enviar */}}
-async function chatSend(){const t=$('#chatText').value.trim();if(!t)return;try{await api('chatSend',{room:chatRoom,text:t});$('#chatText').value='';await chatPoll()}catch(e){alert(e)}}
+ const inp=$('#chatText');if(inp)inp.addEventListener('focus',()=>setTimeout(()=>{if(box)box.scrollTop=box.scrollHeight},300));
+ chatLoop(gen)}
+async function chatLoop(gen){
+ while(gen==chatGen&&view=='chat'){
+  if(document.hidden){await sleep(1500);continue}
+  try{
+   const r=await api('chatHistory',mode=='local'?{room:chatRoom,since:chatLastId}:{room:chatRoom,since:chatLastId,wait:1});
+   if(gen!=chatGen)return;
+   if(r.messages.length)chatAppend(r.messages);
+   const on=$('#chatOnline');if(on)on.textContent='🟢 '+(r.onlineCount||0)+' en línea';
+   const pp=$('#chatPeople');if(pp)pp.textContent=(r.online||[]).map(u=>countryLabel(u.country)+' '+u.name).join(' · ');
+   (r.online||[]).forEach(u=>cacheAvatar(u.id,u.photo));
+   if(mode=='local')await sleep(800);
+  }catch(e){await sleep(1500)}
+ }}
+async function chatSend(){const inp=$('#chatText');const t=inp.value.trim();if(!t)return;
+ inp.value='';const tmp='t'+Date.now();const box=$('#chatBox');const em=$('#chatEmpty');if(em)em.remove();
+ box.insertAdjacentHTML('beforeend',chatMsgHtml({uid:me.id,uname:me.name,uphoto:me.photo,ucountry:me.country,text:t,ts:Date.now(),pending:1,tmp}));
+ box.querySelector(`[data-tmp="${tmp}"]`).dataset.text=t;box.scrollTop=box.scrollHeight;
+ try{const r=await api('chatSend',{room:chatRoom,text:t});
+  const el=box.querySelector(`[data-tmp="${tmp}"]`);
+  if(el)el.outerHTML=chatMsgHtml({id:r.id,uid:me.id,uname:me.name,uphoto:me.photo,ucountry:me.country,text:t,ts:r.ts||Date.now()});
+  if(r.id)chatLastId=Math.max(chatLastId,r.id);
+ }catch(e){inp.value=t;alert(e)}
+ inp.focus()}
 async function chatDelete(id){if(confirm('¿Borrar tu mensaje?')){try{await api('chatDelete',{id});chatView(chatRoom)}catch(e){alert(e)}}}
 async function chatReport(id){try{await api('chatReport',{id,reason:'Reportado desde el chat'});alert('Mensaje reportado. Gracias.')}catch(e){alert(e)}}
 async function chatBlock(uid){if(confirm('¿Bloquear a esta persona? No verás sus mensajes del chat.')){try{await api('chatBlock',{uid});chatView(chatRoom)}catch(e){alert(e)}}}
@@ -424,11 +632,149 @@ function gameDrawLoop(){const cv=$('#gameCanvas');if(!cv||view!='juego')return;c
  draw();
 }
 
+// ---- Póker online: Texas Hold'em, fichas virtuales (sin dinero real) ----
+let poker=null, pokerTimer=null, pokerPhotoCache={}, pokerRaiseVal=null, pokerSig='';
+function stopPokerTimers(){if(pokerTimer){clearInterval(pokerTimer);pokerTimer=null}}
+const PK_RANKS={11:'J',12:'Q',13:'K',14:'A'}, PK_SUITS=['♠','♥','♦','♣'];
+function pkCard(c,big){if(!c)return`<div class="pkcard empty ${big?'big':''}"></div>`;
+ const red=(c.s==1||c.s==2)?' red':'';return`<div class="pkcard${red} ${big?'big':''}"><span class="r">${PK_RANKS[c.r]||c.r}</span><span class="s">${PK_SUITS[c.s]}</span></div>`}
+function pkBack(){return`<div class="pkcard back">🂠</div>`}
+async function pokerView(){
+ view='poker'; stopPokerTimers();
+ if(mode=='local'){shell(`<div class="cols">${side()}<div><div class="card"><h2>🃏 Póker online</h2>
+ <p>El póker es online, para jugar con amigos de otros móviles. Estás en modo local.</p>
+ <p><button class="btn" onclick="mode='online';server=DEFAULT_SERVER;localStorage.setItem('forti_mode','online');localStorage.setItem('forti_server',server);logout()">Activar online y entrar</button></p></div></div></div>`);return}
+ let bal={balance:'…'},pub={tables:[]};
+ try{bal=await api('pokerBalance')}catch(e){}
+ try{pub=await api('pokerList')}catch(e){}
+ shell(`<div class="cols">${side()}<div>
+ <div class="pkhero"><h1 style="color:#fff">🃏 Póker con amigos</h1>
+ <p>Texas Hold'em online, mesas de 2 a 6 jugadores, ciegas 10/20.</p>
+ <p><span class="pkchips">🪙 ${bal.balance} fichas</span> <span style="opacity:.9">Fichas virtuales, sin dinero real ni apuestas reales.</span></p>
+ ${bal.balance<500?`<p><button class="btn" onclick="pokerRefill()">🎁 Recargar 1.000 fichas gratis</button></p>`:''}</div>
+ <div class="card"><h2>Entrar a una mesa</h2>
+ <label class="muted">Fichas para sentarte (200–2.000)</label>
+ <input id="pkBuyin" type="number" value="1000" min="200" max="2000" step="100">
+ <div class="row"><button class="btn" onclick="pokerCreate(true)">🔒 Mesa privada</button>
+ <button class="btn" onclick="pokerQuick()">🌍 Mesa pública rápida</button></div>
+ <div class="row"><input id="pkCode" placeholder="Código de mesa, ej. K7P2QX" style="text-transform:uppercase">
+ <button class="btn2" onclick="pokerJoin()">Unirme con código</button></div>
+ ${pub.tables&&pub.tables.length?`<h3>Mesas públicas abiertas</h3>`+pub.tables.map(t=>`<p>🃏 Mesa <b>${esc(t.code)}</b> · ${t.players} jugadores · ${t.status=='playing'?'en mano':'esperando'} <button class="btn2" onclick="pokerJoinCode('${esc(t.code)}')">Sentarme</button></p>`).join(''):'<p class="muted">No hay mesas públicas abiertas ahora. Crea una o entra en mesa rápida.</p>'}
+ </div>
+ <div class="card"><h3>Cómo se juega</h3><p class="muted">Cada jugador recibe 2 cartas. Salen 5 comunitarias: flop (3), turn (1) y river (1).
+ En tu turno puedes retirarte, pasar/igualar o subir. Gana la mejor mano de 5 cartas, o quien se quede solo si los demás se retiran.
+ Si te quedas sin fichas, recarga gratis cuando tu banca baje de 500 (una vez por hora).</p></div>
+ </div></div>`);
+}
+async function pokerRefill(){try{const r=await api('pokerRefill');alert('🎁 +'+r.added+' fichas. Banca: '+r.balance);pokerView()}catch(e){alert(e)}}
+function pkBuyin(){const v=parseInt(($('#pkBuyin')||{}).value||'1000',10);return isNaN(v)?1000:Math.max(200,Math.min(2000,v))}
+function pokerEnter(p){poker=p;pokerPhotoCache={};pokerRaiseVal=null;pokerSig='';pokerScreen()}
+async function pokerCreate(priv){try{pokerEnter((await api('pokerCreate',{private:priv,buyin:pkBuyin()})).poker)}catch(e){alert(e)}}
+async function pokerQuick(){try{pokerEnter((await api('pokerQuick',{buyin:pkBuyin()})).poker)}catch(e){alert(e)}}
+function pokerJoin(){pokerJoinCode(($('#pkCode').value||'').trim().toUpperCase())}
+async function pokerJoinCode(code){if(!code){alert('Escribe el código de la mesa');return}
+ try{pokerEnter((await api('pokerJoin',{code,buyin:pkBuyin()})).poker)}catch(e){alert(e)}}
+const PK_SEATS=[[50,88],[8,62],[14,20],[50,9],[86,20],[92,62]];
+function pokerScreen(){
+ view='poker'; stopPokerTimers(); if(!poker)return pokerView();
+ shell(`<div class="cols">${side()}<div>
+ <div class="card"><h2>🃏 Póker · Mesa <span style="letter-spacing:2px">${esc(poker.code)}</span> ${poker.private?'🔒 privada':'🌍 pública'}</h2>
+ <p class="muted">Fichas virtuales, sin dinero real. Ciegas 10/20.</p>
+ <div class="row"><button class="btn2" onclick="pokerCopyCode()">📋 Copiar código para amigos</button>
+ <span id="pkStartBtn"></span>
+ <button class="btn2" onclick="pokerLeave()">Levantarme</button></div>
+ <div id="pkWinner"></div>
+ <div class="pktable" id="pkTable"></div>
+ <div id="pkMine"></div>
+ <div id="pkActions"></div>
+ <div style="text-align:center">${['👋 ¡Hola!','😂 ¡Ja, ja!','🃏 ¡Buena mano!','💪 ¡Vamos!','🎉 ¡Bien jugado!','😱 ¡Uf!','🤔 Mmm…'].map(t=>`<button class="btn2" style="margin:2px" onclick="pokerEmote('${t}')">${t}</button>`).join('')}</div>
+ <div id="pkLog" class="muted" style="margin-top:8px"></div>
+ </div></div></div>`);
+ pokerRender(true);
+ pokerTimer=setInterval(pokerPoll,1000);
+}
+function pokerCopyCode(){const t='Ven a jugar al póker conmigo en Forti. Código de mesa: '+poker.code;
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Código copiado: '+poker.code)).catch(()=>alert(t));else alert(t)}
+async function pokerLeave(){stopPokerTimers();try{await api('pokerLeave',{code:poker.code})}catch(e){}poker=null;pokerView()}
+async function pokerStart(){try{pokerApply((await api('pokerStart',{code:poker.code,knownPhotos:Object.keys(pokerPhotoCache).map(Number)})).poker)}catch(e){alert(e)}}
+async function pokerEmote(t){try{pokerApply((await api('pokerEmote',{code:poker.code,text:t,knownPhotos:Object.keys(pokerPhotoCache).map(Number)})).poker)}catch(e){alert(e)}}
+async function pokerAct(move,amount){try{pokerRaiseVal=null;pokerApply((await api('pokerAct',{code:poker.code,move,amount,knownPhotos:Object.keys(pokerPhotoCache).map(Number)})).poker)}catch(e){alert(e);pokerPoll()}}
+function pokerApply(p){if(!p)return;poker=p;(p.players||[]).forEach(pl=>{if(pl.photo!==undefined)pokerPhotoCache[pl.uid]=pl.photo});pokerRender()}
+async function pokerPoll(){if(view!='poker'||!poker)return;
+ try{pokerApply((await api('pokerState',{code:poker.code,knownPhotos:Object.keys(pokerPhotoCache).map(Number)})).poker)}catch(e){}}
+function pokerRender(force){
+ if(!poker||view!='poker')return; const p=poker;
+ const sig=JSON.stringify([p.status,p.stage,p.handNo,p.board,p.pot,p.currentBet,p.turn,p.winners,
+   p.players.map(x=>[x.uid,x.stack,x.bet,x.folded,x.allin,x.lastAction,x.hole,x.holeCount]),p.log,p.emotes]);
+ const sigChanged=sig!=pokerSig; pokerSig=sig;
+ const sb=$('#pkStartBtn');
+ if(sb)sb.innerHTML=p.host==me.id&&p.status!='playing'?`<button class="btn" onclick="pokerStart()">${p.status=='showdown'?'🔁 Repartir otra mano':'▶️ Repartir cartas'}</button>`:'';
+ const win=$('#pkWinner');
+ if(win&&sigChanged)win.innerHTML=p.status=='showdown'&&p.winners.length?`<div class="pkwinner">🏆 ${p.winners.map(w=>`<b>${esc(w.name)}</b> gana <b>${w.amount}</b> fichas${w.hand?' con '+esc(w.hand):''}`).join('<br>')}</div>`:'';
+ const tbl=$('#pkTable'); if(!tbl)return;
+ const stageName={lobby:'Esperando jugadores…',preflop:'Preflop',flop:'Flop',turn:'Turn',river:'River',showdown:'Fin de la mano'}[p.stage]||p.stage;
+ const board=[0,1,2,3,4].map(i=>pkCard(p.board[i])).join('');
+ // Orden visual: yo abajo, el resto siguiendo el orden de asientos.
+ const mine=p.players.find(x=>x.uid==me.id);
+ const ordered=[...p.players].sort((a,b)=>a.seat-b.seat);
+ let visual=ordered;
+ if(mine){const i=ordered.indexOf(mine);visual=ordered.slice(i).concat(ordered.slice(0,i))}
+ const seats=visual.map((pl,i)=>{
+  const pos=PK_SEATS[Math.min(i,5)]; const photo=pokerPhotoCache[pl.uid]!==undefined?pokerPhotoCache[pl.uid]:pl.photo;
+  const hole=pl.hole?`<div class="pkhole">${pl.hole.map(c=>pkCard(c)).join('')}</div>`
+    :(pl.holeCount?`<div class="pkhole">${pkBack()}${pkBack()}</div>`:'');
+  return`<div class="pkseat ${pl.turn?'turn':''} ${pl.folded?'folded':''}" style="left:${pos[0]}%;top:${pos[1]}%">
+   <div class="who">${avatar({name:pl.name,photo})}<div class="nm">${esc(pl.name)} ${countryLabel(pl.country).split(' ')[0]}</div>
+   <span class="pkchips">🪙 ${pl.stack}</span>${pl.bet?`<br><span class="pkbet">Apuesta ${pl.bet}</span>`:''}
+   <div>${pl.dealer?'<span class="pkdealer">D</span> ':''}${pl.sb?'SB ':''}${pl.bb?'BB ':''}${pl.allin?'ALL-IN ':''}${pl.folded?'Retirado':''}</div>
+   ${pl.lastAction?`<div>${esc(pl.lastAction)}</div>`:''}${pl.online?'':'<div>Sin conexión</div>'}</div>${hole}</div>`}).join('');
+ if(sigChanged||force){
+  tbl.innerHTML=`<div class="pkcenter"><div class="pkpot">🪙 Bote: ${p.pot}</div>
+   <div class="pkstage">${stageName}${p.status=='playing'?' · Mano '+p.handNo:''}${p.currentBet?' · Apuesta actual '+p.currentBet:''}</div>
+   <div class="pkboard">${board}</div>
+   <div id="pkTimer"></div></div>${seats}`;
+  const my=$('#pkMine');
+  if(my)my.innerHTML=mine&&mine.hole&&mine.hole.length?`<div style="text-align:center"><b>Tus cartas</b><div class="pkmy">${mine.hole.map(c=>pkCard(c,true)).join('')}</div>
+   <span class="pkchips">🪙 En mesa ${mine.stack}</span> <span class="muted">Banca fuera: ${p.balance}</span></div>`
+   :`<p style="text-align:center"><span class="pkchips">🪙 En mesa ${p.myStack}</span> <span class="muted">Banca fuera: ${p.balance}</span></p>`;
+  const log=$('#pkLog');
+  if(log)log.innerHTML=(p.emotes||[]).map(e=>`<div>💬 <b>${esc(e.name)}</b>: ${esc(e.text)}</div>`).join('')
+    +(p.log||[]).map(l=>`<div>· ${esc(l)}</div>`).join('');
+  pokerRenderActions();
+ }
+ const tm=$('#pkTimer');
+ if(tm)tm.innerHTML=p.turn?`<div class="pktimer"><div style="width:${Math.max(0,Math.min(100,p.secondsLeft/30*100))}%"></div></div>
+  <div style="font-size:13px">Turno de <b>${esc((p.players.find(x=>x.uid==p.turn)||{}).name||'')}</b> · ${p.secondsLeft}s</div>`:'';
+}
+function pokerRenderActions(){
+ const el=$('#pkActions'); if(!el||!poker)return; const p=poker;
+ const mine=p.players.find(x=>x.uid==me.id);
+ if(p.status=='lobby'){el.innerHTML=`<p style="text-align:center" class="muted">${p.host==me.id?'Cuando estéis al menos 2, pulsa «Repartir cartas».':'Esperando a que quien creó la mesa reparta…'}</p>`;return}
+ if(p.status=='showdown'){el.innerHTML=`<p style="text-align:center" class="muted">${mine&&mine.stack<=0?'Te has quedado sin fichas en la mesa: levántate, recarga si hace falta y vuelve a sentarte.':(p.host==me.id?'Pulsa «Repartir otra mano» cuando queráis seguir.':'Esperando la siguiente mano…')}</p>`;return}
+ if(!mine||p.turn!=me.id){el.innerHTML=`<p style="text-align:center" class="muted">Esperando tu turno…</p>`;return}
+ const toCall=p.toCall, maxTo=mine.bet+mine.stack;
+ const minTo=Math.min(maxTo,p.minRaiseTo);
+ if(pokerRaiseVal==null||pokerRaiseVal<minTo||pokerRaiseVal>maxTo)pokerRaiseVal=minTo;
+ el.innerHTML=`<div class="pkactions">
+  <button class="pkfold" onclick="pokerAct('fold')">✖ Retirarme</button>
+  ${toCall>0?`<button class="pkcall" onclick="pokerAct('call')">✔ Igualar ${Math.min(toCall,mine.stack)}</button>`
+            :`<button class="pkcall" onclick="pokerAct('check')">✔ Pasar</button>`}
+  ${maxTo>p.currentBet?`<button class="pkraise" onclick="pokerAct('raise',pokerRaiseVal)">⬆ Subir a <span id="pkRaiseLbl">${pokerRaiseVal}</span></button>
+  <button class="pkraise" onclick="pokerAct('allin')">🔥 All-in ${maxTo}</button>`:''}
+ </div>
+ ${maxTo>p.currentBet?`<div class="row" style="align-items:center"><span class="muted">Subida</span>
+  <input type="range" min="${minTo}" max="${maxTo}" step="10" value="${pokerRaiseVal}" oninput="pokerRaiseVal=+this.value;$('#pkRaiseLbl').textContent=this.value;$('#pkRaiseNum').value=this.value">
+  <input id="pkRaiseNum" type="number" min="${minTo}" max="${maxTo}" step="10" value="${pokerRaiseVal}" style="max-width:110px" onchange="pokerRaiseVal=Math.max(${minTo},Math.min(${maxTo},+this.value||${minTo}));pokerRenderActions()">
+ </div>`:''}`;
+}
+
+
 function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  <div class="card"><h2>Ajustes de mi perfil</h2>${avatar(me,'bigava')}<label class="btn2" style="display:block;text-align:center;margin:8px 0">Cambiar foto de perfil<input type="file" accept="image/*" hidden onchange="readPhoto(this,v=>{pendingProfilePhoto=v;alert('Foto lista, pulsa Guardar')})"></label>
  <label>Nombre</label><input id="sname" value="${esc(me.name)}"><label>Estado</label><input id="sstatus" value="${esc(me.status||'')}" placeholder="¿Qué estás haciendo?">
  <label>Ciudad</label><input id="scity" value="${esc(me.city||'')}"><label>País</label><select id="scountry">${countryOpts(me.country||'ES')}</select><label>Sobre ti</label><textarea id="sbio" rows="3">${esc(me.bio||'')}</textarea>
  <button class="btn" onclick="saveProfile()">Guardar perfil</button></div>
+ <div class="card"><h2>Apariencia</h2><button class="btn2" onclick="toggleDark();settings()">🌙 Modo oscuro: ${document.body.classList.contains('dark')?'activado':'desactivado'}</button></div>
  <div class="card"><h2>Contraseña</h2><input id="oldp" type="password" placeholder="Contraseña actual"><input id="newp" type="password" placeholder="Contraseña nueva"><button class="btn2" onclick="changePass()">Cambiar contraseña</button></div>
  <div class="card"><h2>Conexión</h2><select id="modeSel"><option value="local" ${mode=='local'?'selected':''}>Local en este móvil</option><option value="online" ${mode=='online'?'selected':''}>Online con servidor (otros móviles)</option></select>
  <input id="serverIn" value="${esc(server)}"><button class="btn2" onclick="saveMode2()">Guardar conexión y salir</button>
