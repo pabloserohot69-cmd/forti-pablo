@@ -1,18 +1,21 @@
-# Monstruito v26 — perfil, nube, chat, Cartas, seguridad
+# Monstruito v27 — FCM cliente + Secret File
 
-Editar foto de perfil/portada con recorte, galería, mensajes en la nube
-con reintentos, chat móvil corregido, fuera Arena/Zombis, Póker compacto
-y Monstruito Cartas online, historias agrupadas sin duplicados, feed sin
-contenido de prueba, diseño oscuro estilo referencia con identidad
-Monstruito, seguridad (CSP, CORS, rate limits, tokens, PBKDF2 600k),
-privacidad de publicación, cápsulas, recuerdos, trivia, PWA.
-Health version 26, `profileEdit/cloudMessages/cartas/security26:true`,
-`game/zombie:false`. APK `monstruito-android-v24.apk` (24.0/code 24).
-Informe completo: `README-MONSTRUITO-V26.md`; FCM: `README-FCM.md`
-(no activo sin google-services.json/librerías/Render FCM_*).
+Cliente Android con Firebase Messaging 24.1.0 oficial (app
+`com.pablo.forti`, proyecto `optica-cdceb`): token registrado en
+`push_tokens`, servicio `MonstruitoFcmService`, canales
+`monstruito_mensajes`/`monstruito_avisos`, toque abre
+conversación/pantalla. APK `monstruito-android-v25.apk` (27.0/code 27,
+misma firma, instala encima).
 
-Servidor: 7 archivos (`server.py`, `index.html`, `Dockerfile`,
-`render.yaml`, `requirements.txt`, `README.md`, `monstruito.webp`).
-Despliegue: subir a la raíz de `forti-pablo`, Render Manual Deploy
-conservando Environment, verificar `/health` version 26 y `dbReady:true`.
-No tocar `gbal-relay`.
+Servidor: credencial FCM desde env `FCM_SERVICE_ACCOUNT_JSON` **o**
+Render Secret File `/etc/secrets/firebase-service-account.json`
+(nombre del archivo: `firebase-service-account.json`), además de
+`FCM_PROJECT_ID`. `/health` `version:27, fcmClient:true` y
+`pushFcm:true` **solo** si proyecto + credencial válida están
+presentes; con solo `FCM_PROJECT_ID`, `pushFcm:false`.
+
+Despliegue: subir los 7 archivos de `server-v27/` a la raíz de
+`forti-pablo`, Render Manual Deploy conservando Environment/Secret
+Files, verificar `/health` version 27, `fcmClient:true`,
+`dbReady:true` y `pushFcm` según secreto. No tocar `gbal-relay`.
+Informe: `README-MONSTRUITO-V27.md`.

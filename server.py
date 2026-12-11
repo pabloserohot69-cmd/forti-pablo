@@ -1641,7 +1641,7 @@ def notify(c,uid,frm,text,kind="friends"):
    if _quiet: return
   title=((r[1] if r else None) or "Monstruito")+" · Monstruito"
   c.execute("INSERT INTO push_outbox(uid,title,body,kind,data,ts) VALUES(?,?,?,?,?,?)",
-   (uid,title,text,kind,json.dumps({"kind":kind,"from":frm,"screen":{"messages":"mensajes","comments":"notificaciones","reactions":"notificaciones","calls":"mensajes","live":"directos"}.get(kind,"notificaciones")}),int(time.time()*1000)))
+   (uid,title,text,kind,json.dumps({"kind":kind,"from":frm,"dm":frm if kind=="messages" else "","screen":{"messages":"mensajes","comments":"notificaciones","reactions":"notificaciones","calls":"mensajes","live":"directos"}.get(kind,"notificaciones")}),int(time.time()*1000)))
  except Exception: pass
 def can_access(c,viewer,owner,field):
  # Privacidad v11: everyone|followers|nobody. El dueño siempre puede.
@@ -1676,14 +1676,29 @@ def strip_known(obj,known):
 # Sin eso, el aviso con app cerrada lo hace el servicio Android de la APK
 # (sondeo ligero en segundo plano); no se afirma push FCM hasta probarlo.
 _FCM_TOKEN={"value":"","exp":0}
+_FCM_SECRET_FILE="/etc/secrets/firebase-service-account.json"
+def _fcm_service_account_info():
+ # v27: credencial desde env FCM_SERVICE_ACCOUNT_JSON o Render Secret File
+ # /etc/secrets/firebase-service-account.json. Nunca se registra su contenido.
+ try:
+  raw=os.environ.get("FCM_SERVICE_ACCOUNT_JSON","").strip()
+  if not raw and os.path.isfile(_FCM_SECRET_FILE):
+   with open(_FCM_SECRET_FILE,"r",encoding="utf-8") as f: raw=f.read().strip()
+  info=json.loads(raw or "{}")
+  return info if isinstance(info,dict) else {}
+ except Exception: return {}
 def fcm_configured():
- return bool(os.environ.get("FCM_PROJECT_ID","").strip() and os.environ.get("FCM_SERVICE_ACCOUNT_JSON","").strip())
+ # Solo true si proyecto Y secreto válido (env o Secret File). Con solo
+ # FCM_PROJECT_ID es false; no se finge envío FCM.
+ if not os.environ.get("FCM_PROJECT_ID","").strip(): return False
+ info=_fcm_service_account_info()
+ return bool(info.get("client_email") and info.get("private_key"))
 def _fcm_access_token():
  if _FCM_TOKEN["value"] and _FCM_TOKEN["exp"]>time.time()+60: return _FCM_TOKEN["value"]
  try:
   from google.oauth2 import service_account
   from google.auth.transport.requests import Request as _GRequest
-  info=json.loads(os.environ["FCM_SERVICE_ACCOUNT_JSON"])
+  info=_fcm_service_account_info()
   creds=service_account.Credentials.from_service_account_info(info,scopes=["https://www.googleapis.com/auth/firebase.messaging"])
   creds.refresh(_GRequest()); _FCM_TOKEN["value"]=creds.token; _FCM_TOKEN["exp"]=time.time()+3000
   return creds.token
@@ -1693,7 +1708,7 @@ def fcm_send(device_token,title,body,data):
  if not project or not access: return False
  payload={"message":{"token":device_token,"notification":{"title":title,"body":body},
   "data":{str(k):str(v) for k,v in (data or {}).items()},
-  "android":{"priority":"high","notification":{"channel_id":"onda_avisos","click_action":"ONDA_OPEN"}}}}
+  "android":{"priority":"high","notification":{"channel_id":"monstruito_mensajes" if str((data or {}).get("kind",""))=="messages" else "monstruito_avisos"}}}}
  req=urllib.request.Request(f"https://fcm.googleapis.com/v1/projects/{project}/messages:send",
   data=json.dumps(payload).encode(),headers={"Authorization":"Bearer "+access,"Content-Type":"application/json"},method="POST")
  try:
@@ -1799,7 +1814,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":26,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":27,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -3058,7 +3073,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":26,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":27,"fcmClient":True,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -3116,7 +3131,7 @@ class H(BaseHTTPRequestHandler):
       c.execute("DELETE FROM push_tokens WHERE uid=? AND token=?",(me,str(d.get("pushToken","")).strip()[:500])); out={"ok":True}
      elif a=="pushStatus":
       out={"ok":True,"fcmConfigured":fcm_configured(),"devices":c.execute("SELECT COUNT(*) FROM push_tokens WHERE uid=?",(me,)).fetchone()[0],
-       "how":"Con la APK v11 el aviso llega con la app cerrada mediante el servicio en segundo plano de Monstruito (permiso de notificaciones Android 13+). Push FCM real además requiere FCM_PROJECT_ID y FCM_SERVICE_ACCOUNT_JSON de tu Firebase en Render y una APK con google-services.json; hasta probarlo en tu teléfono no se afirma."}
+       "how":"Con la APK v11 el aviso llega con la app cerrada mediante el servicio en segundo plano de Monstruito (permiso de notificaciones Android 13+). La APK v27 ya lleva FCM cliente; el envío real requiere además la credencial en Render (env FCM_SERVICE_ACCOUNT_JSON o Secret File firebase-service-account.json). Hasta probarlo en tu teléfono no se afirma."}
      elif a=="resetPassword":
       email=str(d.get("email","")).strip().lower(); code=str(d.get("code","")).strip().upper(); newp=str(d.get("new",""))
       if len(newp)<6: raise ValueError("Contraseña nueva mínimo 6")
