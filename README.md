@@ -110,3 +110,7 @@ gzip, keep-alive HTTP/1.1, pool de conexiones Postgres, índices,
 `knownPhotos` (no reenviar avatares base64 ya cacheados),
 notificaciones `light`, mensajes incrementales con `since` y ticks
 de leído (`peerRead`). `/health` → `version:9, fast:true, longpoll:true`.
+
+
+## v13 — rediseño móvil moderno
+Interfaz móvil moderna (navegación inferior flotante, cabecera compacta con mascota, tarjetas grandes, chat moderno, teclado seguro, claro/oscuro). Health: version 13, modernMobile true. Desplegar tras v12 y verificar en dos móviles.

@@ -1085,7 +1085,7 @@ class H(BaseHTTPRequestHandler):
   p=urlparse(self.path).path
   if p in ("/","/index.html") and os.path.exists(WEB):
    b=open(WEB,'rb').read(); self.send_bytes(b,"text/html;charset=utf-8",{"Cache-Control":"no-cache"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":12,"mascot":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":13,"mascot":True,"modernMobile":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2047,7 +2047,7 @@ class H(BaseHTTPRequestHandler):
        if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":12,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":13,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
