@@ -1,6 +1,10 @@
-# Monstruito v17
+# Monstruito v19 — optimización profunda
 
-Servidor Monstruito (antes Onda/Forti, nombre interno heredado en URL/paquete): vídeos, historias, grupos, llamadas, directos, voz y adjuntos. Ver `../README-ONDA-V10.md`. Despliegue: subir los 7 archivos (incluye monstruito.webp) de esta carpeta a la raíz del repo y Manual Deploy en Render; verificar `/health` version 15, service monstruito, mascot true.
+La causa principal de lentitud era enviar fotos/vídeos/adjuntos base64 dentro del JSON de feed, historias, conversaciones y chat. En v19 la media se guarda una vez como blob direccionado por contenido (`media_blobs`) y las listas solo llevan URLs firmadas `/media/<hash>` cacheables (ETag/304, Range, miniaturas `?w=` reales). Los data URI antiguos se migran en segundo plano por lotes al arrancar; si Backblaze B2 se configura, las subidas nuevas siguen yendo al bucket. Sin preflight `/health` antes de cada acción, lecturas idénticas deduplicadas, feed caché + revalidación sin repintar toda la pantalla, listas paginadas más cortas y consultas agrupadas (grupos/encuestas/eventos/guardados/conversaciones). Diseño, scroll y directos con vista previa de v18 intactos.
+
+Despliegue: subir los 7 archivos (incluye `monstruito.webp`) de esta carpeta a la raíz del repo y Manual Deploy en Render conservando Environment; verificar `/health` version 19, perf19/mediaUrls/mediaThumbs true, persistent true, db postgres. APK: `monstruito-android-v17.apk` (versionCode 17), se instala encima.
+
+Límites honestos gratis: Render Free duerme tras ~15 min sin uso (primer arranque hasta ~1 min) y Neon suspende tras ~5 min (despierta en la primera consulta). Ningún keepalive gratuito garantiza servidor siempre despierto; la app muestra pantalla de conexión solo si tarda >2,5 s y reintenta lecturas seguras.
 
 # Base servidor v8 (v7 + póker online con fichas virtuales)
 

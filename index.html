@@ -527,6 +527,14 @@ body.dark .liveempty{background:#1d1433}
 .liveguests{position:absolute;left:10px;top:10px;display:flex;gap:8px;z-index:3}.liveguests video{width:92px;height:124px;object-fit:cover;border-radius:16px;border:2px solid #ffffffaa;background:#000}
 .livepeople,.liverequests{margin:10px 0;line-height:1.7}.liveperson{display:inline-block;background:#f3edfb;border-radius:999px;padding:4px 10px;margin:2px}
 body.dark .liveperson{background:#2e2150}.liveperson button{border:0;background:transparent;cursor:pointer;font-weight:900}
+/* ===== Monstruito v19: rendimiento sin cambiar el diseño ===== */
+.convhead{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card)}
+.card{box-shadow:0 4px 16px rgba(30,35,60,.07)}
+.bottomnav{box-shadow:0 8px 24px rgba(30,35,60,.16)}
+.top{box-shadow:0 6px 18px rgba(91,80,220,.20)}
+.wrap>*{animation:none}
+.postimg,.photoimg,.grid img,.story .ring img{background:#e7e4f2}
+@media(max-width:560px){.card{content-visibility:auto;contain-intrinsic-size:auto 240px}}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -731,7 +739,7 @@ async function shareText(text,url){try{if(window.MonstruitoNative||window.OndaNa
 function nativeNotify(title,body,screen){try{if(window.MonstruitoNative||window.OndaNative&&(window.MonstruitoNative||window.OndaNative).notify)(window.MonstruitoNative||window.OndaNative).notify(title,body,screen||'notificaciones')}catch(e){}}
 function nativeSession(){try{if(window.MonstruitoNative||window.OndaNative&&(window.MonstruitoNative||window.OndaNative).setSession&&token)(window.MonstruitoNative||window.OndaNative).setSession(token,server)}catch(e){}}
 // Mantener despierto mientras usas la app (honesto: Render gratis duerme sin uso)
-setInterval(()=>{if(me&&mode=='online'&&!document.hidden)fetch(server.replace(/\/$/,'')+'/health').then(r=>{if(r.ok)serverAwakeUntil=Date.now()+5*60*1000}).catch(()=>{})},4*60*1000);
+setInterval(()=>{if(me&&mode=='online'&&!document.hidden)fetch(server.replace(/\/$/,'')+'/health').then(r=>{if(r.ok)serverAwakeUntil=Date.now()+5*60*1000}).catch(()=>{})},270000);
 async function createInvite(kind,target){try{const r=await api('createInvite',{kind:kind||'app',target:target||''});
  const el=$('#inviteBox');if(el)el.innerHTML=`<div class="ok"><b>Tu invitación:</b> ${esc(r.code)}<br><a href="${esc(r.url)}">${esc(r.url)}</a><br><img alt="QR invitación Monstruito" style="width:180px;height:180px;background:#fff;padding:8px;border-radius:12px" src="${esc(r.qrUrl)}"><br>
  <button class="btn" onclick="shareText('Ven a Monstruito conmigo 👁️ Regístrate con mi invitación: ${esc(r.url)}','${esc(r.url)}')">📲 Compartir invitación</button></div>`;
@@ -1076,41 +1084,55 @@ async function wakeServer(silent){
  throw'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.';
 }
 const SAFE_RETRY=new Set(['login','me','feed','profilePosts','chatHistory','chatRooms','messages','conversations','notifications','stories','comments','people','profile','photos','albums','groups','groupPosts','events','polls','saved','searchAll','leaderboards','badges','exportData','backupInfo','getPrivacy','getNotifPrefs','myInvites','myReports','myTickets','moderationList','chatBlocked','inviteInfo','pushStatus','gameList','zombieList','pokerList','pokerBalance','liveList','typing']);
+const _apiInFlight=new Map();
 async function api(a,d={}){
  if(mode=='local')return localApi(a,d);
  if(!navigator.onLine)throw'Sin conexión a Internet';
  const silent=(a=='chatHistory'||a=='messages'||a=='notifications'||a=='gameState'||a=='gameMove'||a=='pokerState'||a=='callPoll'||a=='livePoll'||a=='liveState'||a=='stories'||a=='typing'||a=='msgReact'||a=='reportUser');
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
- await wakeServer(silent);
- // v16: si Neon cierra el SSL de una conexión ociosa, el servidor responde
- // 503 {retry:true} en español y aquí se reintenta solo (login incluido),
- // sin mostrar nunca el error técnico. Las escrituras no se reintentan a
- // ciegas ante un corte de red, para no duplicar publicaciones/mensajes.
- for(let i=0;i<3;i++){
-   try{
-     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:30000);
+ // v19: lecturas idénticas simultáneas comparten una sola petición.
+ const dedup=SAFE_RETRY.has(a)&&!d.wait;
+ const key=dedup?a+JSON.stringify(d):'';
+ if(dedup&&_apiInFlight.has(key)){
+  const shared=await _apiInFlight.get(key);
+  return window.structuredClone?structuredClone(shared):JSON.parse(JSON.stringify(shared));
+ }
+ const run=(async()=>{
+  // v19: sin preflight /health antes de cada acción (duplicaba la espera).
+  // La propia petición despierta Render; solo si tarda >2,5 s se muestra
+  // la pantalla clara de conexión. Reintentos seguros como en v16.
+  let slowTimer=null;
+  if(!silent)slowTimer=setTimeout(()=>showConnecting('Conectando con el servidor. Si estaba dormido puede tardar hasta un minuto la primera vez; tus datos guardados siguen en el teléfono.'),2500);
+  try{
+   for(let i=0;i<3;i++){
+    try{
+     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:65000);
      const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;
      if(r.ok){if(!silent)hideConnecting();return j}
      if((r.status==503&&j.retry)&&i<2){
-       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
-       await sleep(800*(i+1));continue;
+      if(!silent)showConnecting('Conexión interrumpida, reintentando…');
+      await sleep(800*(i+1));continue;
      }
      if(!silent)hideConnecting();
      throw j.error||'Error del servidor';
-   }catch(e){
+    }catch(e){
      if(typeof e=='string'){if(!silent)hideConnecting();throw e}
-     // Corte de red/timeout: reintento solo en acciones seguras.
      serverAwakeUntil=0;
      if(SAFE_RETRY.has(a)&&i<2){
-       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
-       await sleep(1000*(i+1));await wakeServer(silent);continue;
+      if(!silent)showConnecting('Conexión interrumpida, reintentando…');
+      await sleep(1000*(i+1));await wakeServer(silent);continue;
      }
      if(!silent)hideConnecting();
      throw SAFE_RETRY.has(a)?'No se pudo conectar con el servidor. Revisa tu conexión a Internet y vuelve a intentarlo.':'Conexión interrumpida. Revisa si se guardó antes de repetirlo.';
+    }
    }
- }
+  }finally{if(slowTimer)clearTimeout(slowTimer)}
+ })();
+ if(dedup){_apiInFlight.set(key,run);run.then(()=>_apiInFlight.delete(key),()=>_apiInFlight.delete(key))}
+ return run;
 }
-function avatar(u,cls='avatar'){const ph=u?fillAvatar(u.id,u.photo):'';return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#4c1d95;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
+function thumbUrl(u,w){if(!u||typeof u!='string')return u||'';if(u.includes('/media/')||u.includes('/photo/'))return u+(u.includes('?')?'&':'?')+'w='+w;return u}
+function avatar(u,cls='avatar'){const ph0=u?fillAvatar(u.id,u.photo):'';const ph=thumbUrl(ph0,cls=='bigava'?480:96);return ph?`<img class="${cls}" loading="lazy" decoding="async" src="${ph}">`:`<div class="${cls}" style="display:flex;align-items:center;justify-content:center;font-size:28px;color:#4c1d95;font-weight:bold">${esc((u?.name||'?')[0].toUpperCase())}</div>`}
 function logoHtml(){return `${mascotImg()}Monstruito<span class="dot">.</span>`}
 function header(unread=0){
  const tab=(v,ic,label,badge)=>`<button class="${view==v||(v=='jugar'&&(view=='juego'||view=='poker'))||(v=='mas'&&['perfil','gente','notificaciones','ajustes','grupos','directos','guardados','buscar'].includes(view))?'on':''}" onclick="go('${v}')"><span class="ic">${ic}</span>${label}${badge?`<span class="badge">${badge}</span>`:''}</button>`;
@@ -1119,7 +1141,7 @@ function header(unread=0){
  <button onclick="logout()">Salir</button></div>
  <div class="topicons"><button onclick="go('buscar')" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button><button onclick="go('directos')" aria-label="Directos">🔴</button><button onclick="go('mensajes')" aria-label="Mensajes">✉️${unreadCache.msgs?`<span class="badge">${unreadCache.msgs}</span>`:''}</button><button onclick="go('notificaciones')" aria-label="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>${unreadCache.notifs?`<span class="badge">${unreadCache.notifs}</span>`:''}</button></div></div></div>
  <div class="bottomnav">${tab('inicio','<svg viewBox="0 0 24 24"><path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/></svg>','Inicio')}${tab('chat','<svg viewBox="0 0 24 24"><path d="M4 5 h16 v11 H9 l-5 4 z"/></svg>','Chat')}${tab('jugar','<svg viewBox="0 0 24 24"><path d="M7 8 h10 a5 5 0 0 1 5 5 c0 2.8-2.2 5-5 5-1.5 0-2.6-.7-3.4-1.6 H10.4 C9.6 17.3 8.5 18 7 18 c-2.8 0-5-2.2-5-5 a5 5 0 0 1 5-5z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18.2" cy="14" r=".6" fill="currentColor"/></svg>','Jugar')}${tab('directos','<svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 10.5 L21 7 v10 l-6-3.5"/></svg>','Directos')}${tab('mas','<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>','Más',unreadCache.msgs+unreadCache.notifs)}</div>`}
-async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver()?90000:20000))return;try{const r=await api('notifications',{light:1});lastBadgeAt=Date.now();const prevMsgs=prevUnreadMsgs;unreadCache={notifs:r.unread||0,msgs:r.unreadMsgs||0};prevUnreadMsgs=unreadCache.msgs;
+async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver()?120000:45000))return;try{const r=await api('notifications',{light:1});lastBadgeAt=Date.now();const prevMsgs=prevUnreadMsgs;unreadCache={notifs:r.unread||0,msgs:r.unreadMsgs||0};prevUnreadMsgs=unreadCache.msgs;
  if(prevMsgs!==null&&unreadCache.msgs>prevMsgs&&!(view=='mensajes'&&dmPeer))notifyInApp('✉️ Nuevo mensaje en Monstruito','Tienes mensajes sin leer en Monstruito','onda-msg');
  document.querySelectorAll('.bottomnav .badge,.topicons .badge').forEach(e=>e.remove());
  const bn=document.querySelector('.bottomnav button:last-child');const tot=unreadCache.msgs+unreadCache.notifs;
@@ -1129,7 +1151,7 @@ async function refreshBadges(force){if(!force&&Date.now()-lastBadgeAt<(dataSaver
  if(ti[3]&&unreadCache.notifs)ti[3].insertAdjacentHTML('beforeend',`<span class="badge">${unreadCache.notifs}</span>`);
 }catch(e){}}
 async function shell(html){nativeSession();document.body.classList.toggle('inconv',html.includes('convwrap'));$('#app').innerHTML=header()+`<div class="wrap">${html}</div>`;window.scrollTo(0,0);saveMeCache();refreshBadges();
- if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},30000);startCallPolling()}
+ if(!badgeTimer)badgeTimer=setInterval(()=>{if(me&&!document.hidden)refreshBadges()},60000);startCallPolling()}
 function side(){return`<div class="side"><div class="card">${avatar(me,'bigava')}<h3><a onclick="profile(${me.id})">${esc(me.name)}</a></h3><div class="muted">${esc(me.city||'')} · ${countryLabel(me.country)}</div>
  ${me.status?`<p class="status">${esc(me.status)}</p>`:''}<div class="menu"><a onclick="go('inicio')">🏠 Inicio / Tablón</a><a onclick="profile(${me.id})">👤 Mi perfil</a><a onclick="go('fotos')">📷 Mis fotos y álbumes</a><a onclick="go('juego')">🎮 Arena de Estrellas</a><a onclick="go('poker')">🃏 Póker con amigos</a><a onclick="go('zombis')">🧟 Oleada Zombi</a><a onclick="go('encuestas')">📊 Encuestas</a><a onclick="go('quedadas')">📅 Quedadas</a><a onclick="go('ayuda')">🆘 Ayuda</a><a onclick="go('chat')">💬 Chat por países</a><a onclick="go('directos')">🔴 Directos</a><a onclick="go('grupos')">👥 Grupos</a><a onclick="go('buscar')">🔎 Buscar</a><a onclick="go('guardados')">🔖 Guardados</a><a onclick="go('gente')">👥 Gente</a><a onclick="go('mensajes')">✉️ Mensajes privados</a><a onclick="go('notificaciones')">🔔 Notificaciones</a><a onclick="go('ajustes')">⚙️ Ajustes</a></div>
  <p class="muted">Modo: ${mode=='local'?'local en este móvil':'online con tu gente'}</p></div></div>`}
@@ -1195,12 +1217,18 @@ async function feed(){view='inicio';let r,sr,offline=false;
   try{[r,sr]=await Promise.all([api('feed'),api('stories').catch(()=>({stories:[]}))]);cacheFeed(r.posts||[]);
    if(view!='inicio')return;
    const sig=x=>(x||[]).map(p=>p.id+':'+(p.likes||0)+':'+(p.comments||0)).join(',');
-   if(sig(r.posts)!=sig(_cached)||(sr.stories||[]).length)feedPaint(r,sr,false);
+   if(sig(r.posts)!=sig(_cached)){
+    const box=document.getElementById('feedPosts');
+    const draft=(document.getElementById('postText')||{}).value||'';
+    if(box&&!draft){box.innerHTML=(r.posts||[]).map(postCard).join('');feedOldestId=r.posts.length?Math.min(...r.posts.map(p=>p.id||Infinity)):0}
+    else if(!box)feedPaint(r,sr,false);
+   }
+   if((sr.stories||[]).length){storyList=normalizeStories(sr);const sc=document.querySelector('.storiescard');if(sc)sc.outerHTML=storiesHtml(storyList)}
    return}catch(e){return}}
  try{[r,sr]=await Promise.all([api('feed'),api('stories').catch(()=>({stories:[]}))]);cacheFeed(r.posts||[])}
  catch(e){const cached=loadFeedCache();if(!cached.length)throw e;r={posts:cached};sr={stories:[]};offline=true}
  feedPaint(r,sr,offline)}
-function feedPaint(r,sr,offline){setTimeout(loadSuggestions,50);
+function feedPaint(r,sr,offline){setTimeout(loadSuggestions,900);
  setTimeout(()=>{const el=document.getElementById('trendBox');if(!el)return;
   const tags={};(r.posts||[]).forEach(p=>{((p.text||'').match(/#[\p{L}0-9_]+/gu)||[]).forEach(t=>tags[t]=(tags[t]||0)+1)});
   const top=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,6);
@@ -1284,7 +1312,7 @@ async function saveItem(kind,id,btn){try{const r=await api('saveToggle',{kind,ta
  const now=r&&r.saved!==undefined?!!r.saved:!btn.classList.contains('on');
  btn.classList.toggle('on',now);btn.textContent=now?'🔖 Guardado':'🔖 Guardar';
  if(!now&&view=='guardados'){const c=btn.closest('.card');if(c)c.remove()}}catch(e){alert(e)}}
-function mediaHtml(p){const pre=dataSaver()?'none':'metadata';const ph=p.photo&&p.photo.includes('/photo/')?p.photo+(p.photo.includes('?')?'&':'?')+'w='+(dataSaver()?360:640):p.photo;return`${p.photo?`<img class="postimg" loading="lazy" decoding="async" src="${ph}">`:''}${p.video?`<video class="postvid" controls playsinline preload="${pre}" ${p.thumb?`poster="${p.thumb}"`:''} src="${p.video}"></video>`:''}${(!p.photo&&!p.video&&p._cachedMedia)?'<div class="docbox">📷 Foto o vídeo guardado en la nube: se verá cuando vuelva la conexión.</div>':''}`}
+function mediaHtml(p){const pre='none';const ph=thumbUrl(p.photo,dataSaver()?360:640);return`${p.photo?`<img class="postimg" loading="lazy" decoding="async" src="${ph}">`:''}${p.video?`<video class="postvid" controls playsinline preload="${pre}" ${p.thumb?`poster="${p.thumb}"`:''} src="${p.video}"></video>`:''}${(!p.photo&&!p.video&&p._cachedMedia)?'<div class="docbox">📷 Foto o vídeo guardado en la nube: se verá cuando vuelva la conexión.</div>':''}`}
 function mediaCard(p,kind){return`<div class="card"><div class="row" style="align-items:flex-start">${avatar({id:p.uid,name:p.uname||p.name,photo:p.uphoto})}<div><a onclick="profile(${p.uid})"><b>${esc(p.uname||p.name||'')}</b></a><div class="muted">${p.ts?date(p.ts):''}</div></div></div>
  ${(p.text||p.caption)?`<p>${esc(p.text||p.caption)}</p>`:''}${mediaHtml(p)}${actBar(kind,p)}</div>`}
 // historias
@@ -1293,9 +1321,9 @@ function normalizeStories(r){if(!r)return[];let arr=r.stories||r.items||[];
  if(r.users)arr=r.users.flatMap(u=>(u.stories||[]).map(st=>({uid:u.id||u.uid,uname:u.name||u.uname,uphoto:u.photo||u.uphoto,...st})));
  return Array.isArray(arr)?arr:[]}
 function storiesHtml(list){return`<div class="card storiescard"><div class="stories">
- <button class="story" onclick="document.getElementById('storyFile').click()"><span class="ring plus" style="display:block">${me.photo?`<img src="${me.photo}">`:`<span class="ph">${esc((me.name||'?')[0].toUpperCase())}</span>`}</span><span class="nm">Tu historia</span></button>
+ <button class="story" onclick="document.getElementById('storyFile').click()"><span class="ring plus" style="display:block">${me.photo?`<img loading="lazy" decoding="async" src="${thumbUrl(me.photo,96)}">`:`<span class="ph">${esc((me.name||'?')[0].toUpperCase())}</span>`}</span><span class="nm">Tu historia</span></button>
  <input id="storyFile" type="file" accept="image/*,video/*" hidden onchange="pickStory(this)">
- ${list.map((st,i)=>{const img=st.uphoto||st.thumb||st.photo||'';return`<button class="story" onclick="openStory(${i})"><span class="ring" style="display:block">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}</span></button>`}).join('')}
+ ${list.map((st,i)=>{const img=thumbUrl(st.uphoto||st.thumb||st.photo||'',96);return`<button class="story" onclick="openStory(${i})"><span class="ring" style="display:block">${img?`<img loading="lazy" decoding="async" src="${img}">`:`<span class="ph">${esc(((st.uname||st.name||'?')[0]).toUpperCase())}</span>`}</span><span class="nm">${esc(st.uname||st.name||'Historia')}</span></button>`}).join('')}
  </div>${list.length?'':'<p class="muted" style="margin:0 0 8px">Todavía no hay historias. Toca «Tu historia» y sube una foto o un vídeo corto.</p>'}</div>`}
 function showOverlay(html){let o=$('#ondaOverlay');if(!o){o=document.createElement('div');o.id='ondaOverlay';o.className='overlay';document.body.appendChild(o)}o.innerHTML=html;o.classList.add('open');return o}
 function closeOverlay(){const o=$('#ondaOverlay');if(o){o.classList.remove('open');o.innerHTML=''}pendingStory=null}
@@ -1320,7 +1348,7 @@ async function deleteStory(id){if(!confirm('¿Borrar tu historia?'))return;try{a
 let curGroup=null;
 function groupJoined(g){return !!(g.joined||g.member||g.isMember||g.uid==me.id||g.owner==me.id||g.host==me.id)}
 function groupCard(g){const n=g.members??g.memberCount??g.n??'';return`<div class="card">
- ${g.photo?`<img class="groupcover" loading="lazy" decoding="async" src="${g.photo}">`:`<div class="groupcover" style="display:flex;align-items:center;justify-content:center;font-size:52px">👥</div>`}
+ ${g.photo?`<img class="groupcover" loading="lazy" decoding="async" src="${thumbUrl(g.photo,640)}">`:`<div class="groupcover" style="display:flex;align-items:center;justify-content:center;font-size:52px">👥</div>`}
  <h3 style="margin:10px 0 4px">${esc(g.name||'Grupo')}</h3>
  ${g.topic?`<span class="pill">${esc(g.topic)}</span>`:''}${n!==''?`<span class="muted"> ${n} miembros</span>`:''}
  ${g.description?`<p>${esc(g.description)}</p>`:''}
@@ -1348,7 +1376,7 @@ async function groupView(id){view='grupos';const r=await api('groupPosts',{group
  curGroup=g;clearPendingMedia();const joined=groupJoined(g);
  shell(`<div class="cols">${side()}<div>
  <div class="card"><button class="btn2" onclick="groupsView('')">← Grupos</button>
- ${g.photo?`<img class="groupcover" loading="lazy" decoding="async" style="margin-top:10px" src="${g.photo}">`:''}
+ ${g.photo?`<img class="groupcover" loading="lazy" decoding="async" style="margin-top:10px" src="${thumbUrl(g.photo,640)}">`:''}
  <h1>${esc(g.name||'Grupo')}</h1>${g.topic?`<span class="pill">${esc(g.topic)}</span>`:''}
  ${g.description?`<p>${esc(g.description)}</p>`:''}
  <div class="row"><button class="btn2" onclick="joinGroup(${g.id},${joined?0:1},'group')">${joined?'Salir del grupo':'Unirme al grupo'}</button></div></div>
@@ -2180,7 +2208,7 @@ async function handleCallEvent(ev){if(!ev)return;
  else if(ev.type=='end'){
   if(incomingCall&&ev.call==incomingCall.call){incomingCall=null;closeCallOverlay()}
   else if(callState&&ev.call==callState.id){setCallStatus('Llamada terminada');setTimeout(()=>callCleanup(false),900)}}}
-async function callPollOnce(){if(!me||mode=='local'||callPollBusy)return;callPollBusy=true;
+async function callPollOnce(){if(!me||mode=='local'||callPollBusy)return;if(document.hidden&&!callState&&!incomingCall)await sleep(8000);callPollBusy=true;
  try{const r=await api('callPoll',{wait:1});lastCallPollAt=Date.now();for(const ev of (r.events||[]))await handleCallEvent(ev)}
  catch(e){await sleep(3000)}finally{callPollBusy=false}}
 function startCallPolling(){if(callPollTimer)return;callPollTimer=1;
@@ -2511,7 +2539,7 @@ if(localStorage.getItem('onda_bigtext'))document.body.classList.add('bigtext');
  addEventListener('touchend',()=>{ind.classList.remove('show');if(pulling&&me&&mode=='online')go(view);startY=null;pulling=false},{passive:true});
  addEventListener('touchcancel',()=>{ind.classList.remove('show');startY=null;pulling=false},{passive:true})})();
 async function loadSuggestions(){const el=document.getElementById('suggestBox');if(!el||mode!='online')return;
- try{const r=await api('people',{q:''});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
+ try{const r=await api('people',{q:'',limit:8});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
   if(!list.length){el.innerHTML='';return}
   el.innerHTML=`<div class="card"><h3>👋 Personas que quizá conozcas</h3><div class="suggestrow">${list.map(u=>`<div class="suggestcard">${avatar(u)}<div><b>${esc(u.name)}</b></div><div class="muted">${esc(u.city||'')} ${countryLabel(u.country||'ES')}</div><button class="btn2" onclick="follow(${u.id})">Seguir</button></div>`).join('')}</div></div>`}catch(e){el.innerHTML=''}}
 new MutationObserver(()=>{['serverStatusLogin','serverStatusHelp'].forEach(id=>{const e=document.getElementById(id);if(e&&!e.dataset.done){e.dataset.done=1;serverStatus(id)}})}).observe(document.body,{childList:true,subtree:true});

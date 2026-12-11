@@ -48,6 +48,9 @@ _PHOTO_KEY_RE=re.compile(r"^photos/[a-f0-9]{32}\.jpg$")
 # (señalización WebRTC en memoria) y adjuntos/notas de voz en mensajes.
 VIDEO_PREFIX="onda-video:"
 _VIDEO_KEY_RE=re.compile(r"^videos/[a-f0-9]{32}\.(mp4|webm)$")
+MEDIA_PREFIX="monstruito-media:"
+_MEDIA_RE=re.compile(r"^[a-f0-9]{64}$")
+_MEDIA_KNOWN=set(); _THUMB_CACHE={}; _MEDIA_URL_CACHE={}; _MEDIA_SECRET=None; _MEDIA_MIGRATING=False; _MEDIA_MIG_LAST=0
 FILE_PREFIX="onda-file:"
 _FILE_KEY_RE=re.compile(r"^files/[a-f0-9]{32}\.([a-z0-9]{2,5})$")
 VIDEO_MAX_RAW=2400000  # el POST admite 3,5 MB; en base64 eso deja ~2,4 MB crudos
@@ -195,10 +198,102 @@ def s3_delete(key):
   req=urllib.request.Request(url,headers=headers,method="DELETE")
   with urllib.request.urlopen(req,timeout=15) as r: r.read()
  except Exception: pass  # borrado best-effort: la fila ya se borró de la DB
+def _media_secret():
+ global _MEDIA_SECRET
+ if _MEDIA_SECRET: return _MEDIA_SECRET
+ env=os.environ.get("MEDIA_SECRET","").strip()
+ if env: _MEDIA_SECRET=env.encode(); return _MEDIA_SECRET
+ if DATABASE_URL: _MEDIA_SECRET=hashlib.sha256(("monstruito-media:"+DATABASE_URL).encode()).digest(); return _MEDIA_SECRET
+ try:
+  c=db(); r=c.execute("SELECT v FROM meta WHERE k='media_secret'").fetchone()
+  if not r:
+   v=secrets.token_hex(32); c.execute("INSERT OR IGNORE INTO meta(k,v) VALUES('media_secret',?)",(v,)); c.commit()
+   r=c.execute("SELECT v FROM meta WHERE k='media_secret'").fetchone()
+  c.close(); _MEDIA_SECRET=str(r[0]).encode()
+ except Exception:
+  _MEDIA_SECRET=b"monstruito-local-media"
+ return _MEDIA_SECRET
+def _media_url(h,base):
+ exp=(int(time.time())+365*86400)//86400*86400
+ key=(h,base,exp); hit=_MEDIA_URL_CACHE.get(key)
+ if hit: return hit
+ sig=hmac.new(_media_secret(),f"{h}.{exp}".encode(),hashlib.sha256).hexdigest()[:32]
+ url=f"{base}/media/{h}?exp={exp}&sig={sig}"
+ if len(_MEDIA_URL_CACHE)>10000: _MEDIA_URL_CACHE.clear()
+ _MEDIA_URL_CACHE[key]=url; return url
+def _store_blob(c,raw,mime):
+ h=hashlib.sha256(raw).hexdigest()
+ if h not in _MEDIA_KNOWN:
+  own=c is None
+  if own: c=db()
+  try:
+   c.execute("INSERT OR IGNORE INTO media_blobs(hash,mime,data,size,ts) VALUES(?,?,?,?,?)",
+    (h,mime,raw,len(raw),int(time.time()*1000)))
+   if own: c.commit()
+  finally:
+   if own: c.close()
+  _MEDIA_KNOWN.add(h)
+ return MEDIA_PREFIX+h
+def _register_data_uri(stored):
+ # v19: un data URI antiguo no viaja más en el JSON. Se registra una vez
+ # como blob y se devuelve URL cacheable; la migración en segundo plano
+ # reescribe la fila a marcador para que la DB tampoco lo seleccione.
+ m=re.match(r"^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$",stored,re.S)
+ if not m: return stored
+ raw=base64.b64decode(m.group(2),validate=True)
+ marker=_store_blob(None,raw,m.group(1).strip().lower())
+ _schedule_media_migration()
+ return marker
+_MEDIA_COLS=(("users","photo"),("posts","photo"),("posts","video"),("posts","thumb"),
+ ("photos","photo"),("stories","photo"),("stories","video"),("stories","thumb"),
+ ("onda_groups","photo"),("msgs","attach_data"),("chat_msgs","attach_data"))
+def _schedule_media_migration(delay=5):
+ global _MEDIA_MIGRATING,_MEDIA_MIG_LAST
+ now=time.time()
+ if _MEDIA_MIGRATING: return
+ _MEDIA_MIGRATING=True; _MEDIA_MIG_LAST=now
+ def _run():
+  time.sleep(delay); _migrate_media()
+ threading.Thread(target=_run,daemon=True).start()
+def _migrate_media():
+ global _MEDIA_MIGRATING
+ try:
+  cache={}
+  for tbl,col in _MEDIA_COLS:
+   while True:
+    c=db()
+    try:
+     rows=c.execute(f"SELECT id,{col} FROM {tbl} WHERE {col} LIKE 'data:%' LIMIT 50").fetchall()
+     if not rows: break
+     for r in rows:
+      val=r[1]
+      if not isinstance(val,str) or not val.startswith("data:"): continue
+      key=(len(val),hashlib.sha256(val.encode()).hexdigest())
+      marker=cache.get(key)
+      if not marker:
+       m=re.match(r"^data:([^;,]+)(?:;[^,]*)?;base64,(.+)$",val,re.S)
+       if not m: continue
+       try: raw=base64.b64decode(m.group(2),validate=True)
+       except Exception: continue
+       marker=_store_blob(c,raw,m.group(1).strip().lower()); cache[key]=marker
+      c.execute(f"UPDATE {tbl} SET {col}=? WHERE id=?",(marker,r[0]))
+     c.commit()  # v19: lotes cortos, no bloquear peticiones
+    finally: c.close()
+    time.sleep(0.05)
+ except Exception as e:
+  print("migración media v19:",e,flush=True)
+ finally:
+  _MEDIA_MIGRATING=False
 def photo_url(stored,base):
- # Convierte el marcador interno en URL visible; base64 antiguo pasa tal cual.
- # v10: también resuelve vídeo (onda-video:) y adjuntos (onda-file:), así
- # video/thumb/attach_url quedan como URL /video/<clave> o /file/<clave>.
+ # Marcadores internos -> URL visible cacheable. Un data URI grande antiguo
+ # se convierte a blob/URL; nunca se devuelve dentro de listas JSON.
+ if isinstance(stored,str) and stored.startswith(MEDIA_PREFIX):
+  h=stored[len(MEDIA_PREFIX):]
+  return _media_url(h,base) if _MEDIA_RE.match(h) else ""
+ if isinstance(stored,str) and stored.startswith("data:") and len(stored)>2048:
+  try: return photo_url(_register_data_uri(stored),base)
+  except Exception as e:
+   print("media v19 no registrada:",e,flush=True); return ""
  if isinstance(stored,str) and stored.startswith(PHOTO_PREFIX):
   key=stored[len(PHOTO_PREFIX):]
   if S3_PUBLIC_BASE: return S3_PUBLIC_BASE+"/"+key
@@ -757,12 +852,12 @@ def _pg_pool():
     # check valida cada conexión al sacarla (SELECT 1, descarta muertas),
     # max_idle/max_lifetime cortos renuevan antes de que Neon las cierre,
     # keepalives TCP y timeouts acotados para no colgar la petición.
-    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,
+    _PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=5,
      kwargs={"row_factory":dict_row,"connect_timeout":10,
       "keepalives":1,"keepalives_idle":30,"keepalives_interval":10,
       "keepalives_count":3,"options":"-c statement_timeout=20000"},
      check=ConnectionPool.check_connection,
-     max_idle=60,max_lifetime=240,timeout=15,reconnect_timeout=30,open=True)
+     max_idle=120,max_lifetime=600,timeout=10,reconnect_timeout=20,open=True)
  return _PG_POOL
 class _Pg:
  # Adaptador mínimo: el resto del código usa SQL estilo SQLite con ? y lastrowid.
@@ -833,7 +928,11 @@ class _Pg:
   except Exception: pass
 def db():
  if USE_PG: return _Pg()
- c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+ c=sqlite3.connect(DB,timeout=10); c.row_factory=sqlite3.Row
+ try:
+  c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA synchronous=NORMAL'); c.execute('PRAGMA busy_timeout=10000')
+ except Exception: pass
+ return c
 # v15 (base v14): conexión perezosa: acciones solo-en-memoria (callPoll, juegos) no tocan Neon.
 class _LazyDb:
  def __init__(self): self._c=None
@@ -919,6 +1018,14 @@ def init():
  CREATE TABLE IF NOT EXISTS event_rsvp(event {big},uid {big},status TEXT,ts {big},PRIMARY KEY(event,uid));
  CREATE TABLE IF NOT EXISTS zombie_records(uid {big} PRIMARY KEY,best_wave {big} DEFAULT 0,best_score {big} DEFAULT 0,ts {big});
  CREATE TABLE IF NOT EXISTS support_tickets(id {idcol},uid {big},subject TEXT,body TEXT,status TEXT DEFAULT 'open',ts {big});
+ CREATE TABLE IF NOT EXISTS media_blobs(hash TEXT PRIMARY KEY,mime TEXT,data {"BYTEA" if USE_PG else "BLOB"},size {big},ts {big});
+ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT);
+ CREATE INDEX IF NOT EXISTS idx_events_starts ON onda_events(starts,id);
+ CREATE INDEX IF NOT EXISTS idx_polls_id ON polls(id);
+ CREATE INDEX IF NOT EXISTS idx_users_name ON users(name);
+ CREATE INDEX IF NOT EXISTS idx_users_city ON users(city);
+ CREATE INDEX IF NOT EXISTS idx_groups_ts ON onda_groups(ts,id);
+ CREATE INDEX IF NOT EXISTS idx_stories_ts ON stories(ts,id);
  """)
  def _add_cols(table,cols):
   # ALTER idempotente en Postgres y SQLite (migraciones v10 sin perder datos).
@@ -973,13 +1080,13 @@ def decode_photo(s):
   buf=io.BytesIO(); img.save(buf,"JPEG",quality=82,optimize=True); return buf.getvalue()
  except ValueError: raise
  except Exception: raise ValueError("Foto no válida")
-def store_photo(s):
+def store_photo(s,c=None):
  # Devuelve lo que se guarda en DB: marcador forti-photo:<clave> si hay S3,
  # o data URI base64 si no (modo v6). Subida solo vía servidor autenticado.
  jpg=decode_photo(s)
  if USE_S3:
   key="photos/"+secrets.token_hex(16)+".jpg"; s3_put(key,jpg); return PHOTO_PREFIX+key
- return "data:image/jpeg;base64,"+base64.b64encode(jpg).decode()
+ return _store_blob(c,jpg,"image/jpeg")
 def decode_video(s):
  # Vídeo corto: MP4/WebM en data URI, crudo máximo ~2,4 MB (POST de 3,5 MB).
  if not isinstance(s,str) or not s: raise ValueError("Vídeo no válido")
@@ -993,11 +1100,11 @@ def decode_video(s):
  if m.group(1)=="mp4" and not (len(raw)>8 and raw[4:8]==b"ftyp"): raise ValueError("Vídeo no válido: no parece un MP4")
  if m.group(1)=="webm" and not raw.startswith(b"\x1a\x45\xdf\xa3"): raise ValueError("Vídeo no válido: no parece un WebM")
  return m.group(1),raw
-def store_video(s):
+def store_video(s,c=None):
  ext,raw=decode_video(s)
  if USE_S3:
   key="videos/"+secrets.token_hex(16)+"."+ext; s3_put(key,raw,"video/"+ext); return VIDEO_PREFIX+key
- return f"data:video/{ext};base64,"+base64.b64encode(raw).decode()
+ return _store_blob(c,raw,"video/"+ext)
 # Adjuntos: extensión -> (mimes aceptados, categoría). La categoría debe casar
 # con kind (voice=audio, image=imagen, video=vídeo, file=documento).
 ATTACH_TYPES={
@@ -1043,7 +1150,7 @@ def _attach_magic_ok(ext,raw):
   head=txt.lstrip().lower()[:200]
   return not head.startswith(("<!doctype html","<html","<script","<svg","<?xml"))
  return False
-def store_attachment(att):
+def store_attachment(att,c=None):
  # Devuelve columnas attach_* listas para guardar. Rechaza ejecutables,
  # scripts, HTML/SVG y mime que no coincida con la extensión o el magic.
  if not isinstance(att,dict): raise ValueError("Adjunto no válido")
@@ -1084,7 +1191,7 @@ def store_attachment(att):
  if USE_S3:
   key="files/"+secrets.token_hex(16)+"."+ext; s3_put(key,raw,mime); stored=FILE_PREFIX+key
  else:
-  stored=f"data:{mime};base64,"+base64.b64encode(raw).decode()
+  stored=_store_blob(c,raw,mime)
  return {"attach_name":name,"attach_mime":mime,"attach_data":stored,
          "attach_kind":kind,"attach_duration":duration}
 EMPTY_ATTACH={"attach_name":"","attach_mime":"","attach_data":"","attach_kind":"","attach_duration":0}
@@ -1096,6 +1203,13 @@ def attach_out(x):
  x["attach_duration"]=int(x.get("attach_duration") or 0)
  return x
 def delete_stored_photo(stored):
+ if isinstance(stored,str) and stored.startswith(MEDIA_PREFIX):
+  h=stored[len(MEDIA_PREFIX):]
+  if _MEDIA_RE.match(h):
+   try:
+    c=db(); c.execute("DELETE FROM media_blobs WHERE hash=?",(h,)); c.commit(); c.close(); _MEDIA_KNOWN.discard(h)
+   except Exception: pass
+  return
  if not USE_S3 or not isinstance(stored,str): return
  for prefix,rx in ((PHOTO_PREFIX,_PHOTO_KEY_RE),(VIDEO_PREFIX,_VIDEO_KEY_RE),(FILE_PREFIX,_FILE_KEY_RE)):
   if stored.startswith(prefix):
@@ -1105,7 +1219,7 @@ def delete_stored_photo(stored):
 def media_refs(c,stored):
  # Referencias a un objeto S3 (compartidos/historias reutilizan la clave):
  # solo se borra del bucket cuando ya no queda ninguna.
- if not isinstance(stored,str) or not stored.startswith((PHOTO_PREFIX,VIDEO_PREFIX,FILE_PREFIX)): return 0
+ if not isinstance(stored,str) or not stored.startswith((MEDIA_PREFIX,PHOTO_PREFIX,VIDEO_PREFIX,FILE_PREFIX)): return 0
  total=0
  for tbl,col in (("users","photo"),("posts","photo"),("posts","video"),("posts","thumb"),
                  ("photos","photo"),("stories","photo"),("stories","video"),("stories","thumb"),
@@ -1125,13 +1239,15 @@ def notif_prefs_of(c,uid):
   return {k:bool(prefs.get(k,True)) for k in NOTIF_TYPES}
  except Exception: return {k:True for k in NOTIF_TYPES}
 def notify(c,uid,frm,text,kind="friends"):
- # v11: respeta ajustes de notificaciones por tipo del destinatario.
+ # v19: preferencias + remitente en una consulta (antes 2 viajes a Neon).
  if uid==frm: return
- if not notif_prefs_of(c,uid).get(kind,True): return
+ r=c.execute("SELECT (SELECT notif_prefs FROM users WHERE id=?) AS prefs,(SELECT name FROM users WHERE id=?) AS sname",(uid,frm)).fetchone()
+ try: prefs=json.loads((r[0] if r else None) or "{}")
+ except Exception: prefs={}
+ if not prefs.get(kind,True): return
  c.execute("INSERT INTO notifs(uid,frm,text,ts) VALUES(?,?,?,?)",(uid,frm,text,int(time.time()*1000)))
  try:
-  sender=c.execute("SELECT name FROM users WHERE id=?",(frm,)).fetchone()
-  title=(sender[0] if sender else "Monstruito")+" · Monstruito"
+  title=((r[1] if r else None) or "Monstruito")+" · Monstruito"
   c.execute("INSERT INTO push_outbox(uid,title,body,kind,data,ts) VALUES(?,?,?,?,?,?)",
    (uid,title,text,kind,json.dumps({"kind":kind,"from":frm,"screen":{"messages":"mensajes","comments":"notificaciones","reactions":"notificaciones","calls":"mensajes","live":"directos"}.get(kind,"notificaciones")}),int(time.time()*1000)))
  except Exception: pass
@@ -1233,7 +1349,7 @@ class H(BaseHTTPRequestHandler):
   if pre_gz is not None and "gzip" in (self.headers.get("Accept-Encoding") or ""):
    b=pre_gz; enc="gzip"
   elif len(b)>400 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
-   b=gzip.compress(b,1); enc="gzip"  # v15 (base v14): nivel 1, CPU mínima en Render free
+   b=gzip.compress(b,6); enc="gzip"  # v19: JSON ya pequeño; nivel 6 ahorra datos sin CPU notable
   self.send_response(200); self.send_header("Content-Type",ctype)
   if enc: self.send_header("Content-Encoding",enc)
   for k,v in (extra or {}).items(): self.send_header(k,v)
@@ -1269,8 +1385,8 @@ class H(BaseHTTPRequestHandler):
    if os.path.exists(mp): self.send_bytes(open(mp,'rb').read(),"image/webp",{"Cache-Control":"public, max-age=31536000, immutable"})
    else: self.sendj({"error":"No encontrado"},404)
   elif p=="/sw.js":
-   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v17').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
-  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":18,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v19').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
+  elif p=="/health": self.sendj({"ok":True,"service":"monstruito","version":19,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":True,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":True,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1284,6 +1400,56 @@ class H(BaseHTTPRequestHandler):
     self.send_bytes(buf.getvalue(),"image/svg+xml",{"Cache-Control":"public, max-age=86400"})
    else:
     self.send_web()
+  elif p.startswith("/media/"):
+   # v19: blob por hash con URL firmada, ETag/304, miniatura y Range.
+   from urllib.parse import parse_qs as _pqm
+   h=p[len("/media/"):]
+   q=_pqm(urlparse(self.path).query)
+   try: exp=int((q.get("exp",["0"])[0] or 0))
+   except Exception: exp=0
+   sig=(q.get("sig",[""])[0] or "")
+   want=hmac.new(_media_secret(),f"{h}.{exp}".encode(),hashlib.sha256).hexdigest()[:32] if _MEDIA_RE.match(h) else ""
+   if not want or exp<int(time.time()) or not hmac.compare_digest(sig,want):
+    return self.sendj({"error":"Archivo no encontrado"},404)
+   try: _w=int((q.get("w",["0"])[0] or 0))
+   except Exception: _w=0
+   _w=_w if 80<=_w<=800 else 0
+   etag='"'+h+("-w"+str(_w) if _w else "")+'"'
+   if self.headers.get("If-None-Match")==etag:
+    self.send_response(304); self.send_header("ETag",etag)
+    self.send_header("Cache-Control","public, max-age=31536000, immutable")
+    self.send_header("Content-Length","0"); self.end_headers(); return
+   c=db()
+   try: row=c.execute("SELECT mime,data FROM media_blobs WHERE hash=?",(h,)).fetchone()
+   finally: c.close()
+   if not row: return self.sendj({"error":"Archivo no encontrado"},404)
+   ctype=row[0] or "application/octet-stream"; b=bytes(row[1])
+   if _w and ctype.startswith("image/") and Image is not None:
+    ck=(h,_w); cached=_THUMB_CACHE.get(ck)
+    if cached: b=cached
+    else:
+     try:
+      _img=Image.open(io.BytesIO(b)); _img.thumbnail((_w,_w)); _buf=io.BytesIO()
+      _img.convert("RGB").save(_buf,"JPEG",quality=72,optimize=True); b=_buf.getvalue(); ctype="image/jpeg"
+      if len(_THUMB_CACHE)>128: _THUMB_CACHE.clear()
+      _THUMB_CACHE[ck]=b
+     except Exception: pass
+   disp="attachment" if ctype in ("application/pdf","text/plain","application/zip") or "officedocument" in ctype or ctype.startswith("application/msword") else "inline"
+   start,end,code=0,len(b)-1,200
+   rng=self.headers.get("Range",""); m=re.match(r"^bytes=(\d*)-(\d*)$",rng.strip()) if rng else None
+   if m and (m.group(1) or m.group(2)):
+    if m.group(1): start=int(m.group(1)); end=int(m.group(2)) if m.group(2) else len(b)-1
+    else: start=max(0,len(b)-int(m.group(2)))
+    end=min(end,len(b)-1)
+    if start>end or start>=len(b): return self.sendj({"error":"Rango no válido"},416)
+    code=206
+   chunk=b[start:end+1]
+   self.send_response(code); self.send_header("Content-Type",ctype)
+   self.send_header("Content-Disposition",disp); self.send_header("X-Content-Type-Options","nosniff")
+   self.send_header("Accept-Ranges","bytes"); self.send_header("ETag",etag)
+   if code==206: self.send_header("Content-Range",f"bytes {start}-{end}/{len(b)}")
+   self.send_header("Cache-Control","public, max-age=31536000, immutable")
+   self.send_header("Content-Length",str(len(chunk))); self.end_headers(); self.wfile.write(chunk)
   elif p.startswith(("/photo/","/video/","/file/")) and USE_S3:
    # Sirve el objeto del bucket con tipo seguro; Range para vídeo/audio.
    if p.startswith("/photo/"):
@@ -1454,15 +1620,18 @@ class H(BaseHTTPRequestHandler):
           "wow":"se ha sorprendido con tu","sad":"le ha entristecido tu","angry":"se ha enfadado con tu"}[reaction]
     notify(c,owner,me,f"{verb} {what}","reactions")
     return reaction
-   def group_dict(r):
+   def group_dict(r,with_members=False):
+    # v19: la lista de grupos no trae miembros (antes 1 consulta y hasta
+    # 100 fotos por grupo); solo el detalle los incluye, máximo 30.
     x=dict(r); x["joined"]=bool(x.get("joined")); x["members"]=int(x.get("members") or 0)
     x["memberCount"]=x["members"]
-    x["membersList"]=[dict(m) for m in c.execute("SELECT u.id,u.name,u.photo FROM group_members gm JOIN users u ON u.id=gm.uid WHERE gm.group_id=? ORDER BY gm.ts LIMIT 100",(x["id"],)).fetchall()]
+    if with_members:
+     x["membersList"]=[dict(m) for m in c.execute("SELECT u.id,u.name,u.photo FROM group_members gm JOIN users u ON u.id=gm.uid WHERE gm.group_id=? ORDER BY gm.ts LIMIT 30",(x["id"],)).fetchall()]
     return x
    def group_row(gid):
     r=c.execute("SELECT g.*,u.name uname,u.photo uphoto,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members,EXISTS(SELECT 1 FROM group_members m2 WHERE m2.group_id=g.id AND m2.uid=?) joined FROM onda_groups g JOIN users u ON u.id=g.creator WHERE g.id=?",(me,gid)).fetchone()
     if not r: raise ValueError("Grupo no encontrado")
-    return group_dict(r)
+    return group_dict(r,with_members=True)
    out={}
    if a=="register":
     name=str(d.get("name","")).strip()[:80]; email=str(d.get("email","")).strip().lower()[:120]; p=str(d.get("pass",""))
@@ -1496,7 +1665,7 @@ class H(BaseHTTPRequestHandler):
    elif a=="updateProfile":
     need(); photo=str(d.get("photo",""))
     cur=c.execute("SELECT photo FROM users WHERE id=?",(me,)).fetchone()[0]
-    stored=store_photo(photo) if photo else cur
+    stored=store_photo(photo,c) if photo else cur
     c.execute("UPDATE users SET name=?,bio=?,city=?,status=?,photo=?,country=? WHERE id=?",(str(d.get("name","")).strip()[:80] or "Sin nombre",str(d.get("bio",""))[:500],str(d.get("city",""))[:80],str(d.get("status",""))[:160],stored,clean_country(d.get("country")),me))
     if photo and cur and cur!=stored: pending_deletes.append(cur)
     out={"me":user_row(c,c.execute("SELECT * FROM users WHERE id=?",(me,)).fetchone())}
@@ -1508,8 +1677,8 @@ class H(BaseHTTPRequestHandler):
    elif a in ("feed","profilePosts"):
     need(); before=int_id(d["before"]) if d.get("before") else None
     before_sql=" AND p.id<?" if before else ""; before_params=(before,) if before else ()
-    if a=="feed": rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE (p.uid=? OR p.uid IN(SELECT b FROM follows WHERE a=?) OR p.wall=? OR p.group_id IN(SELECT group_id FROM group_members WHERE uid=?)){before_sql} ORDER BY p.id DESC LIMIT 25",(me,me,me,me)+before_params).fetchall()
-    else: rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.wall=? AND COALESCE(p.group_id,0)=0{before_sql} ORDER BY p.id DESC LIMIT 25",(int_id(d.get("wall") or me),)+before_params).fetchall()
+    if a=="feed": rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE (p.uid=? OR p.uid IN(SELECT b FROM follows WHERE a=?) OR p.wall=? OR p.group_id IN(SELECT group_id FROM group_members WHERE uid=?)){before_sql} ORDER BY p.id DESC LIMIT 10",(me,me,me,me)+before_params).fetchall()
+    else: rows=c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.wall=? AND COALESCE(p.group_id,0)=0{before_sql} ORDER BY p.id DESC LIMIT 10",(int_id(d.get("wall") or me),)+before_params).fetchall()
     out={"posts":enrich_many("post",rows)}
    elif a=="createPost":
     need(); photo=d.get("photo","") or ""; video=d.get("video","") or ""; thumb=d.get("thumb","") or ""
@@ -1519,9 +1688,9 @@ class H(BaseHTTPRequestHandler):
     wall=int_id(d.get("wall") or me)
     if not c.execute("SELECT 1 FROM users WHERE id=?",(wall,)).fetchone(): raise ValueError("Usuario no encontrado")
     if wall!=me and not can_access(c,me,wall,"privacy_write"): raise ValueError("No puedes escribir en el tablón de esta persona")
-    stored=store_photo(photo) if photo else ""
-    stored_video=store_video(video) if video else ""
-    stored_thumb=store_photo(thumb) if thumb else ""
+    stored=store_photo(photo,c) if photo else ""
+    stored_video=store_video(video,c) if video else ""
+    stored_thumb=store_photo(thumb,c) if thumb else ""
     cur=c.execute("INSERT INTO posts(uid,wall,text,photo,video,thumb,ts) VALUES(?,?,?,?,?,?,?)",(me,wall,text,stored,stored_video,stored_thumb,int(time.time()*1000)))
     notify(c,wall,me,"ha escrito en tu tablón"); out={"id":cur.lastrowid}
    elif a=="deletePost":
@@ -1543,8 +1712,8 @@ class H(BaseHTTPRequestHandler):
     out={"ok":True,"liked":liked,"likes":likes,"reactions":reactions,"myReaction":my_reaction}
    elif a=="comments":
     need(); kind=clean_kind(d.get("kind")); tid=int_id(d.get("target"))
-    rows=c.execute("SELECT cm.*,u.name uname,u.photo uphoto FROM comments cm JOIN users u ON u.id=cm.uid WHERE kind=? AND target=? ORDER BY ts",(kind,tid)).fetchall()
-    out={"comments":[dict(r) for r in rows]}
+    rows=c.execute("SELECT cm.*,u.name uname,u.photo uphoto FROM comments cm JOIN users u ON u.id=cm.uid WHERE kind=? AND target=? ORDER BY ts DESC LIMIT 100",(kind,tid)).fetchall()
+    out={"comments":[dict(r) for r in reversed(rows)]}
    elif a=="addComment":
     need(); kind=clean_kind(d.get("kind")); tid=int_id(d.get("target"))
     text=clean_text(d.get("text",""),1000,required=True,label="un comentario")
@@ -1553,7 +1722,8 @@ class H(BaseHTTPRequestHandler):
     notify(c,owner,me,"ha comentado tu "+{"post":"publicación","photo":"foto","video":"vídeo"}[kind],"comments")
     out={"ok":True,"id":cur.lastrowid}
    elif a=="people":
-    need(); q="%"+str(d.get("q",""))+"%"; rows=c.execute("SELECT u.id,u.name,u.bio,u.city,u.country,u.status,u.photo,u.last_seen,EXISTS(SELECT 1 FROM follows f WHERE f.a=? AND f.b=u.id) AS following FROM users u WHERE u.name LIKE ? OR u.city LIKE ? OR u.country LIKE ? ORDER BY u.name LIMIT 30",(me,q,q,q)).fetchall()
+    need(); q="%"+str(d.get("q",""))+"%"; _lim=max(1,min(30,int(d.get("limit") or 30)))
+    rows=c.execute(f"SELECT u.id,u.name,u.bio,u.city,u.country,u.status,u.photo,u.last_seen,EXISTS(SELECT 1 FROM follows f WHERE f.a=? AND f.b=u.id) AS following FROM users u WHERE u.name LIKE ? OR u.city LIKE ? OR u.country LIKE ? ORDER BY u.name LIMIT {_lim}",(me,q,q,q)).fetchall()
     out={"people":[]}
     for r in rows:
      x=add_online(dict(r)); x["following"]=bool(x["following"]); out["people"].append(x)
@@ -1563,8 +1733,8 @@ class H(BaseHTTPRequestHandler):
     if not can_access(c,me,uid,"privacy_profile"): raise ValueError("Este perfil es privado")
     out={"user":add_online(dict(r)),"followers":c.execute("SELECT COUNT(*) FROM follows WHERE b=?",(uid,)).fetchone()[0],"followingCount":c.execute("SELECT COUNT(*) FROM follows WHERE a=?",(uid,)).fetchone()[0],
      "following":bool(c.execute("SELECT 1 FROM follows WHERE a=? AND b=?",(me,uid)).fetchone()),
-     "friends":[dict(x) for x in c.execute("SELECT u.id,u.name,u.photo FROM follows f JOIN users u ON u.id=f.b WHERE f.a=? LIMIT 30",(uid,)).fetchall()],
-     "photos":enrich_many("photo",c.execute("SELECT * FROM photos WHERE uid=? ORDER BY ts DESC LIMIT 30",(uid,)).fetchall()) if can_access(c,me,uid,"privacy_photos") else []}
+     "friends":[dict(x) for x in c.execute("SELECT u.id,u.name,u.photo FROM follows f JOIN users u ON u.id=f.b WHERE f.a=? LIMIT 24",(uid,)).fetchall()],
+     "photos":enrich_many("photo",c.execute("SELECT * FROM photos WHERE uid=? ORDER BY ts DESC LIMIT 24",(uid,)).fetchall()) if can_access(c,me,uid,"privacy_photos") else []}
    elif a=="follow":
     need(); uid=int(d["uid"])
     if uid==me: raise ValueError("No puedes seguirte a ti mismo")
@@ -1583,7 +1753,7 @@ class H(BaseHTTPRequestHandler):
    elif a=="addPhoto":
     need(); photo=str(d.get("photo",""))
     if not photo: raise ValueError("Foto no válida o demasiado grande")
-    stored=store_photo(photo)
+    stored=store_photo(photo,c)
     album=int(d.get("album") or 0)
     if not c.execute("SELECT 1 FROM albums WHERE id=? AND uid=?",(album,me)).fetchone():
      cur=c.execute("INSERT INTO albums(uid,title,ts) VALUES(?,?,?)",(me,"Mis fotos",int(time.time()*1000))); album=cur.lastrowid
@@ -1594,8 +1764,8 @@ class H(BaseHTTPRequestHandler):
     if album and not _owner:
      _r=c.execute("SELECT uid FROM albums WHERE id=?",(album,)).fetchone(); _owner=_r[0] if _r else None
     if _owner and not can_access(c,me,int(_owner),"privacy_photos"): raise ValueError("Las fotos de esta persona son privadas")
-    if album: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE album=? ORDER BY ts DESC",(album,)).fetchall()
-    else: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE p.uid=? ORDER BY ts DESC",(uid or me,)).fetchall()
+    if album: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE album=? ORDER BY ts DESC LIMIT 60",(album,)).fetchall()
+    else: rows=c.execute("SELECT p.*,u.name uname FROM photos p JOIN users u ON u.id=p.uid WHERE p.uid=? ORDER BY ts DESC LIMIT 60",(uid or me,)).fetchall()
     out={"photos":enrich_many("photo",rows)}
    elif a=="deletePhoto":
     need(); pid=int_id(d.get("id"))
@@ -1609,13 +1779,15 @@ class H(BaseHTTPRequestHandler):
      c.execute("DELETE FROM saved WHERE kind='photo' AND target=?",(pid,))
     out={"ok":True}
    elif a=="conversations":
-    # v11 optimizado: una sola consulta (antes 2 por usuario, N+1)
+    # v19: agregado en una pasada + último mensaje; máximo 50 personas.
     need(); rows=c.execute("""SELECT u.id,u.name,u.photo,u.country,u.last_seen,
-     (SELECT text FROM msgs WHERE (frm=? AND tou=u.id) OR (frm=u.id AND tou=?) ORDER BY id DESC LIMIT 1) last_text,
-     (SELECT attach_kind FROM msgs WHERE (frm=? AND tou=u.id) OR (frm=u.id AND tou=?) ORDER BY id DESC LIMIT 1) last_kind,
-     (SELECT ts FROM msgs WHERE (frm=? AND tou=u.id) OR (frm=u.id AND tou=?) ORDER BY id DESC LIMIT 1) last_ts,
-     (SELECT COUNT(*) FROM msgs WHERE frm=u.id AND tou=? AND read=0) unread
-     FROM users u WHERE u.id<>? ORDER BY last_ts DESC NULLS LAST, u.name LIMIT 100""",(me,me,me,me,me,me,me,me)).fetchall()
+     lm.text last_text,lm.attach_kind last_kind,lm.ts last_ts,COALESCE(agg.unread,0) unread
+     FROM users u
+     LEFT JOIN (SELECT CASE WHEN frm=? THEN tou ELSE frm END peer,MAX(id) mid,
+      SUM(CASE WHEN tou=? AND read=0 THEN 1 ELSE 0 END) unread
+      FROM msgs WHERE frm=? OR tou=? GROUP BY CASE WHEN frm=? THEN tou ELSE frm END) agg ON agg.peer=u.id
+     LEFT JOIN msgs lm ON lm.id=agg.mid
+     WHERE u.id<>? ORDER BY last_ts DESC NULLS LAST, u.name LIMIT 50""",(me,me,me,me,me,me)).fetchall()
     out={"people":[]}
     for r in rows:
      x=add_online({k:r[k] for k in ("id","name","photo","country","last_seen")})
@@ -1625,11 +1797,11 @@ class H(BaseHTTPRequestHandler):
     need(); uid=int_id(d.get("uid")); since=int(d.get("since") or 0)
     before=int_id(d["before"]) if d.get("before") else None
     if before:
-     rows=list(reversed(c.execute("SELECT * FROM msgs WHERE id<? AND ((frm=? AND tou=?) OR (frm=? AND tou=?)) ORDER BY id DESC LIMIT 50",(before,me,uid,uid,me)).fetchall()))
+     rows=list(reversed(c.execute("SELECT * FROM msgs WHERE id<? AND ((frm=? AND tou=?) OR (frm=? AND tou=?)) ORDER BY id DESC LIMIT 30",(before,me,uid,uid,me)).fetchall()))
     elif since>0:
      rows=c.execute("SELECT * FROM msgs WHERE id>? AND ((frm=? AND tou=?) OR (frm=? AND tou=?)) ORDER BY id LIMIT 50",(since,me,uid,uid,me)).fetchall()
     else:
-     rows=list(reversed(c.execute("SELECT * FROM msgs WHERE (frm=? AND tou=?) OR (frm=? AND tou=?) ORDER BY id DESC LIMIT 50",(me,uid,uid,me)).fetchall()))
+     rows=list(reversed(c.execute("SELECT * FROM msgs WHERE (frm=? AND tou=?) OR (frm=? AND tou=?) ORDER BY id DESC LIMIT 30",(me,uid,uid,me)).fetchall()))
     c.execute("UPDATE msgs SET read=1 WHERE frm=? AND tou=? AND read=0",(uid,me))
     peer_read=c.execute("SELECT MAX(id) FROM msgs WHERE frm=? AND tou=? AND read=1",(me,uid)).fetchone()[0] or 0
     msgs=add_msg_reactions("dm",[attach_out(dict(r)) for r in rows])
@@ -1647,7 +1819,7 @@ class H(BaseHTTPRequestHandler):
      orig=c.execute("SELECT text,attach_kind FROM msgs WHERE id=? AND ((frm=? AND tou=?) OR (frm=? AND tou=?))",(reply_to,me,uid,uid,me)).fetchone()
      if not orig: raise ValueError("El mensaje citado no existe en esta conversación")
      reply_text=reply_fields(orig)
-    stored_att=store_attachment(att) if att else EMPTY_ATTACH
+    stored_att=store_attachment(att,c) if att else EMPTY_ATTACH
     ts=int(time.time()*1000); cur=c.execute("INSERT INTO msgs(frm,tou,text,ts,attach_name,attach_mime,attach_data,attach_kind,attach_duration,reply_to,reply_text) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(me,uid,text,ts,stored_att["attach_name"],stored_att["attach_mime"],stored_att["attach_data"],stored_att["attach_kind"],stored_att["attach_duration"],reply_to,reply_text)); notify(c,uid,me,"te ha enviado un mensaje privado","messages")
     pending_events.append(dm_key(me,uid)); out={"ok":True,"id":cur.lastrowid,"ts":ts}
    elif a=="notifications":
@@ -1661,7 +1833,7 @@ class H(BaseHTTPRequestHandler):
       r=c.execute("SELECT (SELECT COUNT(*) FROM notifs WHERE uid=? AND read=0) AS unread,(SELECT COUNT(*) FROM msgs WHERE tou=? AND read=0) AS unread_msgs",(me,me)).fetchone()
       out={"unread":r[0],"unreadMsgs":r[1],"latest":None}
     else:
-     rows=c.execute("SELECT n.*,u.name uname,u.photo uphoto FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY ts DESC LIMIT 50",(me,)).fetchall()
+     rows=c.execute("SELECT n.*,u.name uname,u.photo uphoto FROM notifs n JOIN users u ON u.id=n.frm WHERE n.uid=? ORDER BY ts DESC LIMIT 30",(me,)).fetchall()
      out={"notifications":[dict(r) for r in rows],"unread":sum(1 for r in rows if not r["read"])}
    elif a=="markNotifs": need(); c.execute("UPDATE notifs SET read=1 WHERE uid=?",(me,)); out={"ok":True}
    elif a=="chatRooms":
@@ -1708,14 +1880,14 @@ class H(BaseHTTPRequestHandler):
        orig=c.execute("SELECT text,attach_kind FROM chat_msgs WHERE id=? AND room=?",(reply_to,room)).fetchone()
        if not orig: raise ValueError("El mensaje citado no existe en esta sala")
        reply_text=reply_fields(orig)
-      stored_att=store_attachment(att) if att else EMPTY_ATTACH
+      stored_att=store_attachment(att,c) if att else EMPTY_ATTACH
       cur=c.execute("INSERT INTO chat_msgs(room,uid,text,ts,attach_name,attach_mime,attach_data,attach_kind,attach_duration,reply_to,reply_text) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(room,me,text,now,stored_att["attach_name"],stored_att["attach_mime"],stored_att["attach_data"],stored_att["attach_kind"],stored_att["attach_duration"],reply_to,reply_text))
       pending_events.append(f"chat:{room}"); out={"ok":True,"id":cur.lastrowid,"ts":now}
      else:
       since=int(d.get("since") or 0)
       before=int_id(d["before"]) if d.get("before") else None
       if before:
-       rows=c.execute("SELECT m.*,u.name uname,u.photo uphoto,u.country ucountry FROM chat_msgs m JOIN users u ON u.id=m.uid WHERE m.room=? AND m.id<? AND m.uid NOT IN(SELECT b FROM blocks WHERE a=?) ORDER BY m.id DESC LIMIT 50",(room,before,me)).fetchall()
+       rows=c.execute("SELECT m.*,u.name uname,u.photo uphoto,u.country ucountry FROM chat_msgs m JOIN users u ON u.id=m.uid WHERE m.room=? AND m.id<? AND m.uid NOT IN(SELECT b FROM blocks WHERE a=?) ORDER BY m.id DESC LIMIT 30",(room,before,me)).fetchall()
       else:
        rows=c.execute("SELECT m.*,u.name uname,u.photo uphoto,u.country ucountry FROM chat_msgs m JOIN users u ON u.id=m.uid WHERE m.room=? AND m.id>? AND m.uid NOT IN(SELECT b FROM blocks WHERE a=?) ORDER BY m.id DESC LIMIT 50",(room,since,me)).fetchall()
       msgs=add_msg_reactions("chat",[attach_out(dict(r)) for r in reversed(rows)])
@@ -2005,14 +2177,17 @@ class H(BaseHTTPRequestHandler):
      if not isinstance(photo,str) or not isinstance(video,str) or not isinstance(thumb,str): raise ValueError("Foto o vídeo no válido")
      if not photo and not video: raise ValueError("Añade una foto o un vídeo a la historia")
      ts=int(time.time()*1000); expires=ts+86400000
-     cur=c.execute("INSERT INTO stories(uid,photo,video,thumb,text,ts,expires) VALUES(?,?,?,?,?,?,?)",(me,store_photo(photo) if photo else "",store_video(video) if video else "",store_photo(thumb) if thumb else "",text,ts,expires))
+     cur=c.execute("INSERT INTO stories(uid,photo,video,thumb,text,ts,expires) VALUES(?,?,?,?,?,?,?)",(me,store_photo(photo,c) if photo else "",store_video(video,c) if video else "",store_photo(thumb,c) if thumb else "",text,ts,expires))
      out={"ok":True,"id":cur.lastrowid,"expires":expires}
     elif a=="stories":
      now=int(time.time()*1000)
-     for r in c.execute("SELECT photo,video,thumb FROM stories WHERE expires<=?",(now,)).fetchall():
-      pending_deletes.extend([r[0],r[1],r[2]])
-     c.execute("DELETE FROM stories WHERE expires<=?",(now,))
-     rows=c.execute("SELECT s.*,u.name uname,u.photo uphoto FROM stories s JOIN users u ON u.id=s.uid WHERE s.expires>? AND s.ts>? ORDER BY s.ts DESC LIMIT 200",(now,now-86400000)).fetchall()
+     # v19: limpieza de caducadas como mucho cada 10 min, no en cada carga.
+     if now-globals().get("_STORY_CLEAN_AT",0)>600000:
+      globals()["_STORY_CLEAN_AT"]=now
+      for r in c.execute("SELECT photo,video,thumb FROM stories WHERE expires<=?",(now,)).fetchall():
+       pending_deletes.extend([r[0],r[1],r[2]])
+      c.execute("DELETE FROM stories WHERE expires<=?",(now,))
+     rows=c.execute("SELECT s.*,u.name uname,u.photo uphoto FROM stories s JOIN users u ON u.id=s.uid WHERE s.expires>? AND s.ts>? ORDER BY s.ts DESC LIMIT 60",(now,now-86400000)).fetchall()
      out={"stories":[dict(r) for r in rows]}
     elif a=="deleteStory":
      sid=int_id(d.get("id"))
@@ -2023,7 +2198,7 @@ class H(BaseHTTPRequestHandler):
     elif a=="groups":
      q=clean_text(d.get("q",""),80).replace("%","").replace("_","")
      like="%"+q+"%"
-     rows=c.execute("SELECT g.*,u.name uname,u.photo uphoto,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members,EXISTS(SELECT 1 FROM group_members m2 WHERE m2.group_id=g.id AND m2.uid=?) joined FROM onda_groups g JOIN users u ON u.id=g.creator WHERE g.name LIKE ? OR g.topic LIKE ? OR g.description LIKE ? ORDER BY g.ts DESC LIMIT 100",(me,like,like,like)).fetchall()
+     rows=c.execute("SELECT g.*,u.name uname,u.photo uphoto,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members,EXISTS(SELECT 1 FROM group_members m2 WHERE m2.group_id=g.id AND m2.uid=?) joined FROM onda_groups g JOIN users u ON u.id=g.creator WHERE g.name LIKE ? OR g.topic LIKE ? OR g.description LIKE ? ORDER BY g.ts DESC LIMIT 15",(me,like,like,like)).fetchall()
      out={"groups":[group_dict(r) for r in rows]}
     elif a=="createGroup":
      name=clean_text(d.get("name",""),80,required=True,label="un nombre para el grupo")
@@ -2031,7 +2206,7 @@ class H(BaseHTTPRequestHandler):
      photo=d.get("photo","") or ""
      if not isinstance(photo,str): raise ValueError("Foto no válida")
      ts=int(time.time()*1000)
-     cur=c.execute("INSERT INTO onda_groups(creator,name,topic,description,photo,ts) VALUES(?,?,?,?,?,?)",(me,name,topic,description,store_photo(photo) if photo else "",ts))
+     cur=c.execute("INSERT INTO onda_groups(creator,name,topic,description,photo,ts) VALUES(?,?,?,?,?,?)",(me,name,topic,description,store_photo(photo,c) if photo else "",ts))
      gid=cur.lastrowid
      c.execute("INSERT INTO group_members(group_id,uid,ts) VALUES(?,?,?)",(gid,me,ts))
      out={"ok":True,"id":gid,"group":group_row(gid)}
@@ -2045,7 +2220,7 @@ class H(BaseHTTPRequestHandler):
     elif a=="groupPosts":
      gid=int_id(d.get("group")); group_row(gid)
      if not c.execute("SELECT 1 FROM group_members WHERE group_id=? AND uid=?",(gid,me)).fetchone(): raise ValueError("Únete al grupo para ver sus publicaciones")
-     rows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.group_id=? ORDER BY p.ts DESC LIMIT 50",(gid,)).fetchall()
+     rows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.group_id=? ORDER BY p.ts DESC LIMIT 15",(gid,)).fetchall()
      out={"posts":enrich_many("post",rows),"group":group_row(gid)}
     elif a=="createGroupPost":
      gid=int_id(d.get("group")); group_row(gid)
@@ -2054,7 +2229,7 @@ class H(BaseHTTPRequestHandler):
      text=clean_text(d.get("text",""),2000)
      if not isinstance(photo,str) or not isinstance(video,str) or not isinstance(thumb,str): raise ValueError("Foto o vídeo no válido")
      if not text and not photo and not video: raise ValueError("Escribe algo o añade una foto o un vídeo")
-     cur=c.execute("INSERT INTO posts(uid,wall,text,photo,video,thumb,group_id,ts) VALUES(?,?,?,?,?,?,?,?)",(me,0,text,store_photo(photo) if photo else "",store_video(video) if video else "",store_photo(thumb) if thumb else "",gid,int(time.time()*1000)))
+     cur=c.execute("INSERT INTO posts(uid,wall,text,photo,video,thumb,group_id,ts) VALUES(?,?,?,?,?,?,?,?)",(me,0,text,store_photo(photo,c) if photo else "",store_video(video,c) if video else "",store_photo(thumb,c) if thumb else "",gid,int(time.time()*1000)))
      out={"ok":True,"id":cur.lastrowid}
     elif a=="saveToggle":
      kind=clean_kind(d.get("kind")); tid=int_id(d.get("target")); target_owner(kind,tid); ck=canon_kind(kind)
@@ -2063,29 +2238,36 @@ class H(BaseHTTPRequestHandler):
      else:
       c.execute("INSERT INTO saved(uid,kind,target,ts) VALUES(?,?,?,?)",(me,ck,tid,int(time.time()*1000))); out={"ok":True,"saved":True}
     elif a=="saved":
+     # v19: 3 consultas en total (antes ~6 por guardado).
+     svs=c.execute("SELECT kind,target,ts FROM saved WHERE uid=? ORDER BY ts DESC LIMIT 50",(me,)).fetchall()
+     post_ids=[sv[1] for sv in svs if sv[0]=="post"]; photo_ids=[sv[1] for sv in svs if sv[0]!="post"]
+     by_post={}; by_photo={}
+     if post_ids:
+      ph=",".join("?"*len(post_ids))
+      for x in enrich_many("post",c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.id IN ({ph})",post_ids).fetchall()): by_post[x["id"]]=x
+     if photo_ids:
+      ph=",".join("?"*len(photo_ids))
+      for x in enrich_many("photo",c.execute(f"SELECT p.*,u.name uname,u.photo uphoto FROM photos p JOIN users u ON u.id=p.uid WHERE p.id IN ({ph})",photo_ids).fetchall()): by_photo[x["id"]]=x
      items=[]; posts=[]; photos=[]
-     for sv in c.execute("SELECT kind,target,ts FROM saved WHERE uid=? ORDER BY ts DESC LIMIT 100",(me,)).fetchall():
-      if sv[0]=="post":
-       r=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.id=?",(sv[1],)).fetchone()
-       if r:
-        x=enrich("post",r); x["kind"]="video" if x.get("video") else "post"; x["saved_ts"]=sv[2]; items.append(x); posts.append(x)
-      else:
-       r=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM photos p JOIN users u ON u.id=p.uid WHERE p.id=?",(sv[1],)).fetchone()
-       if r:
-        x=enrich("photo",r); x["kind"]="photo"; x["saved_ts"]=sv[2]; items.append(x); photos.append(x)
+     for sv in svs:
+      x=by_post.get(sv[1]) if sv[0]=="post" else by_photo.get(sv[1])
+      if not x: continue
+      x=dict(x); x["kind"]=("video" if x.get("video") else "post") if sv[0]=="post" else "photo"; x["saved_ts"]=sv[2]
+      items.append(x); (posts if sv[0]=="post" else photos).append(x)
      out={"saved":items,"posts":posts,"photos":photos}
     elif a=="searchAll":
      q=clean_text(d.get("q",""),80).replace("%","").replace("_","")
      if not q: out={"people":[],"groups":[],"posts":[],"photos":[],"videos":[]}
      else:
       like="%"+q+"%"
-      people=[]
-      for r in c.execute("SELECT id,name,bio,city,country,status,photo,last_seen FROM users WHERE name LIKE ? OR city LIKE ? ORDER BY name LIMIT 30",(like,like)).fetchall():
-       x=add_online(dict(r)); x["following"]=bool(c.execute("SELECT 1 FROM follows WHERE a=? AND b=?",(me,r["id"])).fetchone()); people.append(x)
-      grows=c.execute("SELECT g.*,u.name uname,u.photo uphoto,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members,EXISTS(SELECT 1 FROM group_members m2 WHERE m2.group_id=g.id AND m2.uid=?) joined FROM onda_groups g JOIN users u ON u.id=g.creator WHERE g.name LIKE ? OR g.topic LIKE ? OR g.description LIKE ? ORDER BY g.ts DESC LIMIT 30",(me,like,like,like)).fetchall()
-      prows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.text LIKE ? ORDER BY p.ts DESC LIMIT 30",(like,)).fetchall()
-      phrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM photos p JOIN users u ON u.id=p.uid WHERE p.caption LIKE ? ORDER BY p.ts DESC LIMIT 30",(like,)).fetchall()
-      vrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE COALESCE(p.video,'')<>'' AND p.text LIKE ? ORDER BY p.ts DESC LIMIT 30",(like,)).fetchall()
+      people=[]; _prows=c.execute("SELECT id,name,bio,city,country,status,photo,last_seen FROM users WHERE name LIKE ? OR city LIKE ? ORDER BY name LIMIT 15",(like,like)).fetchall()
+      _fol={r[0] for r in c.execute("SELECT b FROM follows WHERE a=?",(me,)).fetchall()}
+      for r in _prows:
+       x=add_online(dict(r)); x["following"]=r["id"] in _fol; people.append(x)
+      grows=c.execute("SELECT g.*,u.name uname,u.photo uphoto,(SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members,EXISTS(SELECT 1 FROM group_members m2 WHERE m2.group_id=g.id AND m2.uid=?) joined FROM onda_groups g JOIN users u ON u.id=g.creator WHERE g.name LIKE ? OR g.topic LIKE ? OR g.description LIKE ? ORDER BY g.ts DESC LIMIT 15",(me,like,like,like)).fetchall()
+      prows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE p.text LIKE ? ORDER BY p.ts DESC LIMIT 15",(like,)).fetchall()
+      phrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM photos p JOIN users u ON u.id=p.uid WHERE p.caption LIKE ? ORDER BY p.ts DESC LIMIT 15",(like,)).fetchall()
+      vrows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM posts p JOIN users u ON u.id=p.uid WHERE COALESCE(p.video,'')<>'' AND p.text LIKE ? ORDER BY p.ts DESC LIMIT 15",(like,)).fetchall()
       out={"people":people,"groups":[group_dict(r) for r in grows],
            "posts":enrich_many("post",prows),"photos":enrich_many("photo",phrows),
            "videos":enrich_many("post",vrows)}
@@ -2334,10 +2516,10 @@ class H(BaseHTTPRequestHandler):
       def rows(sql,params):
        return [dict(r) for r in c.execute(sql,params).fetchall()]
       def slim(x):
-       if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and v.startswith("data:") and len(v)>500 else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
+       if isinstance(x,dict): return {k:("[archivo guardado en Monstruito, "+str(len(v))+" caracteres]" if isinstance(v,str) and ((v.startswith("data:") and len(v)>500) or v.startswith(MEDIA_PREFIX)) else slim(v)) for k,v in x.items() if k not in ("salt","hash")}
        if isinstance(x,list): return [slim(i) for i in x]
        return x
-      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":18,"mascot":True,
+      data={"exportedAt":int(time.time()*1000),"service":"monstruito","version":19,"mascot":True,
        "me":slim(rows("SELECT * FROM users WHERE id=?",(me,))),
        "posts":slim(rows("SELECT * FROM posts WHERE uid=? ORDER BY id",(me,))),
        "photos":slim(rows("SELECT * FROM photos WHERE uid=? ORDER BY id",(me,))),
@@ -2435,12 +2617,18 @@ class H(BaseHTTPRequestHandler):
       cur=c.execute("INSERT INTO polls(uid,question,options,group_id,ts) VALUES(?,?,?,?,?)",(me,q,json.dumps(opts),int(d.get("group") or 0),int(time.time()*1000)))
       out={"ok":True,"id":cur.lastrowid}
      elif a=="polls":
+      rows=c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM polls p JOIN users u ON u.id=p.uid ORDER BY p.id DESC LIMIT 15").fetchall()
+      votes_by={}
+      if rows:
+       ids=[r["id"] for r in rows]; ph=",".join("?"*len(ids))
+       for v in c.execute(f"SELECT poll,uid,choice FROM poll_votes WHERE poll IN ({ph})",ids).fetchall():
+        votes_by.setdefault(v[0],[]).append(v)
       items=[]
-      for r in c.execute("SELECT p.*,u.name uname,u.photo uphoto FROM polls p JOIN users u ON u.id=p.uid ORDER BY p.id DESC LIMIT 25").fetchall():
+      for r in rows:
        opts=json.loads(r["options"]); votes=[0]*len(opts); mine=None
-       for v in c.execute("SELECT uid,choice FROM poll_votes WHERE poll=?",(r["id"],)).fetchall():
-        if 0<=v[1]<len(opts): votes[v[1]]+=1
-        if v[0]==me: mine=v[1]
+       for v in votes_by.get(r["id"],[]):
+        if 0<=v[2]<len(opts): votes[v[2]]+=1
+        if v[1]==me: mine=v[2]
        x=dict(r); x["options"]=opts; x["votes"]=votes; x["total"]=sum(votes); x["myVote"]=mine; items.append(x)
       out={"polls":items}
      elif a=="votePoll":
@@ -2458,13 +2646,21 @@ class H(BaseHTTPRequestHandler):
       c.execute("INSERT OR IGNORE INTO event_rsvp(event,uid,status,ts) VALUES(?,?,?,?)",(cur.lastrowid,me,"going",int(time.time()*1000)))
       out={"ok":True,"id":cur.lastrowid}
      elif a=="events":
+      rows=c.execute("SELECT e.*,u.name uname,u.photo uphoto FROM onda_events e JOIN users u ON u.id=e.uid WHERE e.starts>=? ORDER BY e.starts LIMIT 30",(int(time.time()*1000)-86400000,)).fetchall()
+      counts={}; mine_by={}; att_by={}
+      if rows:
+       ids=[r["id"] for r in rows]; ph=",".join("?"*len(ids))
+       for v in c.execute(f"SELECT event,status,COUNT(*) FROM event_rsvp WHERE event IN ({ph}) GROUP BY event,status",ids).fetchall():
+        counts.setdefault(v[0],{})[v[1]]=v[2]
+       for v in c.execute(f"SELECT event,status FROM event_rsvp WHERE uid=? AND event IN ({ph})",[me]+ids).fetchall(): mine_by[v[0]]=v[1]
+       for v in c.execute(f"SELECT r.event,u.id,u.name,u.photo FROM event_rsvp r JOIN users u ON u.id=r.uid WHERE r.status='going' AND r.event IN ({ph}) ORDER BY r.event LIMIT 360",ids).fetchall():
+        lst=att_by.setdefault(v[0],[])
+        if len(lst)<12: lst.append({"id":v[1],"name":v[2],"photo":v[3]})
       items=[]
-      for r in c.execute("SELECT e.*,u.name uname,u.photo uphoto FROM onda_events e JOIN users u ON u.id=e.uid WHERE e.starts>=? ORDER BY e.starts LIMIT 100",(int(time.time()*1000)-86400000,)).fetchall():
-       x=dict(r); x["going"]=c.execute("SELECT COUNT(*) FROM event_rsvp WHERE event=? AND status='going'",(r["id"],)).fetchone()[0]
-       x["maybe"]=c.execute("SELECT COUNT(*) FROM event_rsvp WHERE event=? AND status='maybe'",(r["id"],)).fetchone()[0]
-       mine=c.execute("SELECT status FROM event_rsvp WHERE event=? AND uid=?",(r["id"],me)).fetchone(); x["myRsvp"]=mine[0] if mine else None
-       x["attendees"]=[dict(a) for a in c.execute("SELECT u.id,u.name,u.photo FROM event_rsvp r JOIN users u ON u.id=r.uid WHERE r.event=? AND r.status='going' LIMIT 50",(r["id"],)).fetchall()]
-       items.append(x)
+      for r in rows:
+       x=dict(r); cc=counts.get(r["id"],{})
+       x["going"]=cc.get("going",0); x["maybe"]=cc.get("maybe",0); x["myRsvp"]=mine_by.get(r["id"])
+       x["attendees"]=att_by.get(r["id"],[]); items.append(x)
       out={"events":items}
      elif a=="rsvpEvent":
       eid=int_id(d.get("event")); status=str(d.get("status","going"))
@@ -2485,14 +2681,12 @@ class H(BaseHTTPRequestHandler):
      elif a=="leaderboards":
       zombie=[{"uid":r[0],"name":r[1],"photo":r[2],"bestWave":r[3],"bestScore":r[4]} for r in c.execute("SELECT z.uid,u.name,u.photo,z.best_wave,z.best_score FROM zombie_records z JOIN users u ON u.id=z.uid ORDER BY z.best_score DESC LIMIT 20").fetchall()]
       poker=[{"uid":r[0],"name":r[1],"photo":r[2],"chips":r[3]} for r in c.execute("SELECT p.uid,u.name,u.photo,p.chips FROM poker_chips p JOIN users u ON u.id=p.uid ORDER BY p.chips DESC LIMIT 20").fetchall()]
-      social=[{"uid":r[0],"name":r[1],"photo":r[2],"followers":r[3],"posts":r[4]} for r in c.execute("SELECT u.id,u.name,u.photo,(SELECT COUNT(*) FROM follows f WHERE f.b=u.id) AS followers,(SELECT COUNT(*) FROM posts p WHERE p.uid=u.id) AS nposts FROM users u ORDER BY 4 DESC,5 DESC LIMIT 20").fetchall()]
+      social=[{"uid":r[0],"name":r[1],"photo":r[2],"followers":r[3],"posts":r[4]} for r in c.execute("SELECT u.id,u.name,u.photo,COALESCE(f.n,0) AS followers,COALESCE(p.n,0) AS nposts FROM users u LEFT JOIN (SELECT b,COUNT(*) n FROM follows GROUP BY b) f ON f.b=u.id LEFT JOIN (SELECT uid,COUNT(*) n FROM posts GROUP BY uid) p ON p.uid=u.id ORDER BY followers DESC,nposts DESC LIMIT 20").fetchall()]
       out={"zombie":zombie,"poker":poker,"social":social}
      elif a=="badges":
       uid=int(d.get("uid") or me)
-      stats={"posts":c.execute("SELECT COUNT(*) FROM posts WHERE uid=?",(uid,)).fetchone()[0],
-       "photos":c.execute("SELECT COUNT(*) FROM photos WHERE uid=?",(uid,)).fetchone()[0],
-       "followers":c.execute("SELECT COUNT(*) FROM follows WHERE b=?",(uid,)).fetchone()[0],
-       "groups":c.execute("SELECT COUNT(*) FROM group_members WHERE uid=?",(uid,)).fetchone()[0]}
+      _st=c.execute("SELECT (SELECT COUNT(*) FROM posts WHERE uid=?) AS posts,(SELECT COUNT(*) FROM photos WHERE uid=?) AS photos,(SELECT COUNT(*) FROM follows WHERE b=?) AS followers,(SELECT COUNT(*) FROM group_members WHERE uid=?) AS groups",(uid,uid,uid,uid)).fetchone()
+      stats={"posts":_st[0],"photos":_st[1],"followers":_st[2],"groups":_st[3]}
       zr=c.execute("SELECT best_wave,best_score FROM zombie_records WHERE uid=?",(uid,)).fetchone()
       stats["zombieWave"]=zr[0] if zr else 0; stats["zombieScore"]=zr[1] if zr else 0
       badges=[]
@@ -2581,6 +2775,7 @@ if __name__=="__main__":
    if _i==5: raise
    print("init reintento",_i+1,_e,flush=True); time.sleep(2*(_i+1))
  threading.Thread(target=push_worker,daemon=True).start()
+ _schedule_media_migration(2)  # v19: data URI antiguos -> blobs/URL en segundo plano
  port=int(os.environ.get("PORT","8765")); print("Monstruito en",port,flush=True)
  class _Srv(ThreadingHTTPServer):
   daemon_threads=True; request_queue_size=128; allow_reuse_address=True
