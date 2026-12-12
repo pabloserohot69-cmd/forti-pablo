@@ -298,7 +298,7 @@ input,textarea,select{border-radius:16px;padding:14px 16px;margin:6px 0;backgrou
 .postvid{aspect-ratio:9/12;object-fit:cover;background:#14092b}
 .grid{gap:8px}.grid img{border-radius:16px}
 .stories{gap:16px;padding:4px 2px 14px}.story{width:78px}.story .ring{width:72px;height:72px}
-.bottomnav{display:flex!important;position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:680px;margin:auto;padding:7px;border:1px solid rgba(255,255,255,.65);border-radius:28px;background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 16px 40px rgba(42,30,63,.22)}
+.bottomnav{display:flex!important;position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:680px;margin:auto;padding:7px;border:1px solid rgba(255,255,255,.65);border-radius:28px;background:var(--glass);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 16px 40px rgba(42,30,63,.22)}
 .bottomnav button{flex:1;min-height:56px;border:0;border-radius:21px;background:transparent;color:var(--mut);font-size:11px;font-weight:800;padding:5px 1px;position:relative;transition:background .18s,color .18s,transform .18s}
 .bottomnav button .ic{display:block;font-size:23px;line-height:1.1;transition:transform .18s}
 .bottomnav button.on{color:#fff;background:linear-gradient(135deg,var(--vio2),var(--turq));box-shadow:0 8px 18px rgba(124,58,237,.28)}
@@ -1429,7 +1429,7 @@ async function api(a,d={}){
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  // v19: lecturas idénticas simultáneas comparten una sola petición.
  const dedup=SAFE_RETRY.has(a)&&!d.wait;
- const key=dedup?a+JSON.stringify(d):'';
+ const key=dedup?(token||'anon')+'|'+a+JSON.stringify(d):'';
  if(dedup&&_apiInFlight.has(key)){
   const shared=await _apiInFlight.get(key);
   return window.structuredClone?structuredClone(shared):JSON.parse(JSON.stringify(shared));
@@ -1576,7 +1576,7 @@ function login(msg='',tab){clearTimeout(window.__bootWatch);if(tab)authTab=tab;v
 ${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${m?err(m):''}${form}</div>
 <div class="loginhero"><div class="hero">${mascotImg()}<div class="logo" style="font-size:52px">${logoHtml()}</div><h1>Tu gente, con Monstruito</h1><p>Historias, vídeos, directos, llamadas, grupos, tu tablón, tus fotos y tus mensajes.</p></div></div></div>`}
 async function doRecover(){try{const r=await api('resetPassword',{email:$('#xemail').value,code:$('#xcode').value,new:$('#xnew').value});alert('Contraseña cambiada ✔ Guarda tu código de recuperación nuevo:\n\n'+r.recoveryCode);login('Contraseña cambiada. Ya puedes entrar.','login')}catch(e){login(e,'recover')}}
-function clearSessionLocal(){try{const b=window.MonstruitoNative||window.OndaNative;if(b&&b.clearSession)b.clearSession()}catch(e){}me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');localStorage.removeItem('onda_me')}
+function clearSessionLocal(){try{const b=window.MonstruitoNative||window.OndaNative;if(b&&b.clearSession)b.clearSession()}catch(e){}_nativeSent='';_apiInFlight.clear();hideConnecting();connSuppressUntil=0;me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');localStorage.removeItem('onda_me')}
 function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);login('Modo guardado: '+mode)}
 async function doLogin(){try{
  const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('inicio')}catch(e){login(e,'login')}}
@@ -1608,7 +1608,7 @@ function applyCrop(){if(!cropState)return;const{img,kind,view,x,y}=cropState;con
  refreshEditPreview()}
 function refreshEditPreview(){const pa=$('#editAva'),pc=$('#editCover');if(!pa&&!pc)return;
  const photo=pendingProfilePhoto||(removeProfilePhoto?'':(me.photo||''));const cover=pendingCoverPhoto||(removeCoverPhoto?'':(me.cover||''));
- if(pc)pc.innerHTML=cover?`<img src="${cover}" alt="Portada">`:'';
+ if(pc)pc.innerHTML=cover?`<img loading="lazy" decoding="async" src="${cover}" alt="Portada">`:'';
  if(pa)pa.outerHTML=photo?`<img id="editAva" class="profileava" src="${photo}" alt="Foto de perfil">`:`<div id="editAva" class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`;
  const note=$('#editNote');if(note)note.textContent='Foto lista. Pulsa «Guardar cambios» para que se vea en tu perfil.'}
 function clearPendingPhoto(kind){if(kind=='profile'){pendingProfilePhoto='';removeProfilePhoto=true}else{pendingCoverPhoto='';removeCoverPhoto=true}refreshEditPreview()}
@@ -1761,7 +1761,7 @@ function pickStory(input){const f=input.files[0];if(!f)return;
  if((f.type||'').startsWith('video'))readVideoFile(input,v=>storyComposer({video:v.video,thumb:v.thumb}));
  else{readPhoto(input,v=>storyComposer({photo:v}));input.value=''}}
 function storyComposer(media){pendingStory=media;showOverlay(`<div class="ttl">Tu historia</div><p class="sub">La verá tu gente en Monstruito.</p>
- <div class="storymedia">${media.video?`<video controls playsinline autoplay muted src="${media.video}"></video>`:`<img src="${media.photo}">`}</div>
+ <div class="storymedia">${media.video?`<video controls playsinline autoplay muted src="${media.video}"></video>`:`<img loading="lazy" decoding="async" src="${media.photo}">`}</div>
  <input id="storyText" placeholder="Escribe algo (opcional)" maxlength="200">
  <div class="callbtns"><button class="btn2" onclick="closeOverlay()">Cancelar</button><button class="btn" onclick="publishStory()">Publicar historia</button></div>`)}
 let publishingStory=false;
@@ -1769,7 +1769,7 @@ async function publishStory(){if(!pendingStory||publishingStory)return;publishin
 function openStory(i){storyIdx=i;const st=storyList[i];if(!st)return;
  showOverlay(`<div class="row" style="align-items:center">${avatar({id:st.uid,name:st.uname||st.name,photo:st.uphoto})}<div style="flex:1"><b>${esc(st.uname||st.name||'')}</b><div style="opacity:.8;font-size:12px">${st.ts?date(st.ts):''}</div></div>
  <button class="callbtn" style="width:52px;height:52px;font-size:22px" aria-label="Cerrar" onclick="closeOverlay()">✖</button></div>
- <div class="storymedia">${st.video?`<video controls playsinline autoplay ${st.thumb?`poster="${st.thumb}"`:''} src="${st.video}"></video>`:`<img src="${st.photo||st.thumb||''}">`}</div>
+ <div class="storymedia">${st.video?`<video controls playsinline autoplay ${st.thumb?`poster="${st.thumb}"`:''} src="${st.video}"></video>`:`<img loading="lazy" decoding="async" src="${st.photo||st.thumb||''}">`}</div>
  ${st.text?`<p class="ttl" style="font-size:18px">${esc(st.text)}</p>`:''}
  <div class="callbtns">${i>0?`<button class="btn2" onclick="openStory(${i-1})">← Anterior</button>`:''}
  ${st.uid==me.id?`<button class="btn2" onclick="deleteStory(${st.id})">🗑️ Borrar mi historia</button>`:''}
@@ -1849,7 +1849,7 @@ async function savedView(){view='guardados';const r=await api('saved');
 async function profile(uid){view='perfil';curUser=uid;
  shell(`<div class="cols">${side()}<div><div class="card emptystate"><img src="${MASCOT}" alt="Monstruito"><h3>Cargando perfil…</h3><p class="muted">Trayendo foto, portada y fotos desde la nube.</p></div></div></div>`);
  const r=await api('profile',{uid});const u=r.user;const posts=await api('profilePosts',{wall:uid});
- shell(`<div class="cols">${side()}<div><div class="card"><div class="profilecover">${u.cover?`<img src="${thumbUrl(u.cover,640)}" alt="Portada de ${esc(u.name)}">`:''}</div><div class="profilehead">${u.photo?`<img class="profileava" src="${thumbUrl(u.photo,360)}" alt="Foto de ${esc(u.name)}">`:`<div class="profileava">${esc((u.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(u.name)}</h1></div></div>
+ shell(`<div class="cols">${side()}<div><div class="card"><div class="profilecover">${u.cover?`<img loading="lazy" decoding="async" src="${thumbUrl(u.cover,640)}" alt="Portada de ${esc(u.name)}">`:''}</div><div class="profilehead">${u.photo?`<img class="profileava" src="${thumbUrl(u.photo,360)}" alt="Foto de ${esc(u.name)}">`:`<div class="profileava">${esc((u.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(u.name)}</h1></div></div>
  ${uid==me.id?`<div class="profileacts"><button class="btn" onclick="editProfile()">✏️ Editar perfil</button><label class="btn2">📷 Añadir foto<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this)"></label><button class="btn2" onclick="albums(${me.id})">🖼️ Mis fotos</button></div>`:''}
  ${u.status?`<p class="status">“${esc(u.status)}”</p>`:''}<p>${esc(u.bio||'')}</p><p class="muted">${esc(u.city||'')} · ${countryLabel(u.country)} · Amigos: ${r.followingCount} · Seguidores: ${r.followers}</p>
  ${uid!=me.id?`<p>${presenceHtml({online:u.online??r.online,lastSeen:u.lastSeen||r.lastSeen||u.last_seen})}</p>`:''}
@@ -1882,7 +1882,7 @@ async function albumPhotos(id,title){curAlbum=id;const r=await api('photos',{alb
  ${own?`<label class="btn" style="display:block;text-align:center;margin:10px 0">📷 Añadir fotos<input type="file" accept="image/*" multiple hidden onchange="addGalleryPhotos(this,${id})"></label><p class="savingnote" id="uploadNote"></p>`:''}
  ${r.photos.length?`<div class="photogrid">${r.photos.map(p=>photoCell(p,curUser,true)).join('')}</div>`:'<p>Este álbum está vacío.</p>'}
  </div></div></div>`)}
-async function photoDetail(id,caption,src,likes,comments){const own=curUser==me.id;shell(`<div class="cols">${side()}<div><div class="card"><h2>Foto</h2><img class="photoimg" src="${src}"><p>${esc(caption)}</p>
+async function photoDetail(id,caption,src,likes,comments){const own=curUser==me.id;shell(`<div class="cols">${side()}<div><div class="card"><h2>Foto</h2><img class="photoimg" loading="lazy" decoding="async" src="${src}"><p>${esc(caption)}</p>
  ${actBar('photo',{id,uid:curUser,likes:likes||0,comments:comments||0})}
  ${own?`<div class="editrow"><button class="btn2" onclick="setPhotoAs(${id},'profile')">👤 Poner de perfil</button><button class="btn2" onclick="setPhotoAs(${id},'cover')">🖼️ Poner de portada</button><button class="btn2 danger" onclick="deleteMyPhoto(${id})">🗑️ Borrar foto</button></div>`:''}
  <p><button class="btn2" onclick="albums(${curUser||me.id})">← Volver a fotos</button></p></div></div></div>`)}
@@ -2652,7 +2652,7 @@ function finishRecording(){const rs=recState;recState=null;if(!rs)return;
 
 // ---- Monstruito v10: llamadas WebRTC (solo STUN, sin TURN) ----
 const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
-let callState=null,incomingCall=null,callPollTimer=null,callPollBusy=false;
+let callState=null,incomingCall=null,callPollTimer=null,callPollBusy=false,callPollGen=0;
 function parseMaybe(v){if(typeof v=='string'){try{return JSON.parse(v)}catch(e){return v}}return v}
 function mediaError(e,video){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return 'Tu navegador no permite usar el micrófono'+(video?' y la cámara':'')+' aquí. Abre Monstruito en un navegador actualizado y con conexión segura (https).';
@@ -2760,9 +2760,12 @@ async function handleCallEvent(ev){if(!ev)return;
 async function callPollOnce(){if(!me||mode=='local'||callPollBusy)return;if(document.hidden&&!callState&&!incomingCall)await sleep(8000);callPollBusy=true;
  try{const r=await api('callPoll',{wait:1});lastCallPollAt=Date.now();for(const ev of (r.events||[]))await handleCallEvent(ev)}
  catch(e){await sleep(3000)}finally{callPollBusy=false}}
-function startCallPolling(){if(callPollTimer)return;callPollTimer=1;
- (async()=>{while(callPollTimer&&me&&mode!='local'){await callPollOnce()}})()}
-function stopCallPolling(){if(callPollTimer){clearInterval(callPollTimer);callPollTimer=null}}
+function startCallPolling(){if(callPollTimer)return;callPollTimer=1;const gen=++callPollGen;
+ // v31: pausa minima entre vueltas y generacion anti-duplicados. Antes,
+ // si el servidor respondia al instante, el bucle saturaba CPU/red y
+ // cada salir/entrar podia dejar un bucle mas vivo: pantalla bloqueada.
+ (async()=>{while(gen==callPollGen&&callPollTimer&&me&&mode!='local'){const t0=Date.now();await callPollOnce();const dt=Date.now()-t0;if(dt<900)await sleep(900-dt)}})()}
+function stopCallPolling(){callPollGen++;callPollTimer=null}
 
 // ---- Monstruito v18: directos reales con vista previa, invitados y mesh ----
 let liveS=null,liveCache=[],livePreview=null;
@@ -3072,7 +3075,7 @@ function liveCleanup(notify){if(!liveS)return;const ls=liveS;liveS=null;
  if(ls.stream)ls.stream.getTracks().forEach(t=>t.stop());
  if(notify&&mode!='local')api(ls.isHost?'liveEnd':'liveLeave',{live:ls.id}).catch(()=>{})}
 function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
- <div class="card"><h2>Mi perfil</h2><div class="editprev"><div class="profilecover">${me.cover?`<img src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div><div class="profilehead">${me.photo?`<img class="profileava" src="${thumbUrl(me.photo,360)}" alt="Foto de perfil">`:`<div class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(me.name)}</h1></div></div></div>
+ <div class="card"><h2>Mi perfil</h2><div class="editprev"><div class="profilecover">${me.cover?`<img loading="lazy" decoding="async" src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div><div class="profilehead">${me.photo?`<img class="profileava" src="${thumbUrl(me.photo,360)}" alt="Foto de perfil">`:`<div class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(me.name)}</h1></div></div></div>
  <div class="profileacts"><button class="btn" onclick="editProfile()">✏️ Editar perfil y foto</button><button class="btn2" onclick="albums(${me.id})">🖼️ Mis fotos</button></div></div>
  <div class="card"><h2>Apariencia</h2><button class="btn2" onclick="toggleDark();settings()">🌙 Modo oscuro: ${document.body.classList.contains('dark')?'activado':'desactivado'}</button></div>
  ${settingsExtrasHtml()}
@@ -3083,7 +3086,7 @@ function settings(){view='ajustes';shell(`<div class="cols">${side()}<div>
  </div></div>`);loadV11SettingsSoon()}
 function editProfile(){view='editarperfil';pendingProfilePhoto='';pendingCoverPhoto='';removeProfilePhoto=false;removeCoverPhoto=false;
  shell(`<div class="cols">${side()}<div><div class="card"><h2>✏️ Editar perfil</h2>
- <div class="editprev"><div class="profilecover" id="editCover">${me.cover?`<img src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div>
+ <div class="editprev"><div class="profilecover" id="editCover">${me.cover?`<img loading="lazy" decoding="async" src="${thumbUrl(me.cover,640)}" alt="Portada">`:''}</div>
  <div class="profilehead">${me.photo?`<img id="editAva" class="profileava" src="${thumbUrl(me.photo,360)}" alt="Foto de perfil">`:`<div id="editAva" class="profileava">${esc((me.name||'?')[0].toUpperCase())}</div>`}<div style="min-width:0"><h1>${esc(me.name)}</h1></div></div></div>
  <h3>Foto de perfil</h3><div class="editrow">
  <label class="btn2">📷 Galería<input type="file" accept="image/*" hidden onchange="pickProfileImage(this,'profile')"></label>
@@ -3128,9 +3131,9 @@ function saveMode2(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()
 })();
 if(mode=='online')fetch(server.replace(/\/$/,'')+'/health').then(r=>r.json()).then(j=>{
  if(j&&j.ok){serverAwakeUntil=Date.now()+5*60*1000;
-  if(j.version&&j.version>28&&!localStorage.getItem('onda_version_notice_'+j.version)){
+  if(j.version&&j.version>29&&!localStorage.getItem('onda_version_notice_'+j.version)){
    localStorage.setItem('onda_version_notice_'+j.version,'1');
-   setTimeout(()=>alert('Hay una versión nueva de Monstruito (v'+j.version+'). Pide la APK nueva para actualizar.'),1500)}}}).catch(()=>{});
+   setTimeout(()=>{try{const d=document.createElement('div');d.textContent='Hay una versión nueva de Monstruito (v'+j.version+')';d.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:70;background:#1e1b4b;color:#fff;border-radius:14px;padding:12px 14px;text-align:center;font-weight:700;box-shadow:0 10px 30px #0008';document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}catch(e){}},1500)}}}).catch(()=>{});
 function toggleBigText(){document.body.classList.toggle('bigtext');localStorage.setItem('onda_bigtext',document.body.classList.contains('bigtext')?'1':'');settings()}
 function cycleTheme(){const cur=localStorage.getItem('onda_theme')||'';const next=cur==''?'theme-turquesa':cur=='theme-turquesa'?'theme-rosa':cur=='theme-rosa'?'theme-naranja':'';
  document.body.classList.remove('theme-turquesa','theme-rosa','theme-naranja');if(next)document.body.classList.add(next);
@@ -3160,7 +3163,7 @@ async function loadHomeSections(){if(mode!='online')return;
    :`<div class="card homesec"><h3>🟢 Amigos en línea (0)</h3><p class="muted">Ahora mismo no hay nadie conectado. Cuando entre tu gente aparecerá aquí.</p></div>`;
  }catch(e){}
  try{const g=await api('groups',{q:''});const list=(g.groups||[]).slice(0,4);const el=document.getElementById('groupsBox');
-  if(el)el.innerHTML=`<div class="card homesec"><h3>👥 Grupos</h3>${list.length?list.map(x=>`<div class="grouprow"><span class="gic">${x.photo?`<img src="${thumbUrl(x.photo,96)}" alt="">`:'👥'}</span><div style="flex:1;min-width:0"><b>${esc(x.name||'Grupo')}</b><span>${x.members??''} miembros</span></div><button class="btn2" onclick="go('grupos')">Ver</button></div>`).join(''):'<p class="muted">Todavía no hay grupos. Crea el primero para tu gente.</p>'}<button class="btn2" style="margin-top:8px" onclick="go('grupos')">${list.length?'Ver más ›':'Crear un grupo'}</button></div>`;
+  if(el)el.innerHTML=`<div class="card homesec"><h3>👥 Grupos</h3>${list.length?list.map(x=>`<div class="grouprow"><span class="gic">${x.photo?`<img loading="lazy" decoding="async" src="${thumbUrl(x.photo,96)}" alt="">`:'👥'}</span><div style="flex:1;min-width:0"><b>${esc(x.name||'Grupo')}</b><span>${x.members??''} miembros</span></div><button class="btn2" onclick="go('grupos')">Ver</button></div>`).join(''):'<p class="muted">Todavía no hay grupos. Crea el primero para tu gente.</p>'}<button class="btn2" style="margin-top:8px" onclick="go('grupos')">${list.length?'Ver más ›':'Crear un grupo'}</button></div>`;
  }catch(e){}}
 async function loadSuggestions(){const el=document.getElementById('suggestBox');if(!el||mode!='online')return;
  try{const r=await api('people',{q:'',limit:8});const list=(r.people||r.users||[]).filter(u=>u.id!=me.id).slice(0,8);
