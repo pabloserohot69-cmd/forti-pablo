@@ -1219,7 +1219,10 @@ class _Pg:
    return _Cur(cur,lastrowid)
   return _Cur(self._c.execute(q,params))
  def execute(self,sql,params=()):
-  q=sql.replace("?","%s").replace(" LIKE "," ILIKE ")
+  # v33: escapar % literal (LIKE 'prueba %', 'data:%') antes de ?->%s;
+  # si no, psycopg lo trata como placeholder y feed/historias/gente
+  # devolvían 500 en Postgres (producción) aunque SQLite pasaba.
+  q=sql.replace("%","%%").replace("?","%s").replace(" LIKE "," ILIKE ")
   if q.lstrip().upper().startswith("INSERT OR IGNORE"):
    q=re.sub(r"(?i)INSERT OR IGNORE","INSERT",q,count=1).rstrip().rstrip(";")+" ON CONFLICT DO NOTHING"
   write=bool(re.match(r"(?is)\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)",q))
@@ -1826,7 +1829,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":30,"boot30":True,"audit31":True,"perf31":True,"loginFix32":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":31,"boot30":True,"audit31":True,"perf31":True,"loginFix32":True,"boot33":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2273,7 +2276,7 @@ class H(BaseHTTPRequestHandler):
      lm.text last_text,lm.attach_kind last_kind,lm.ts last_ts,COALESCE(agg.unread,0) unread
      FROM users u
      LEFT JOIN (SELECT CASE WHEN frm=? THEN tou ELSE frm END peer,MAX(id) mid,
-      SUM(CASE WHEN tou=? AND read=0 THEN 1 ELSE 0 END) unread
+      SUM(CASE WHEN tou=? AND msgs.read=0 THEN 1 ELSE 0 END) unread
       FROM msgs WHERE frm=? OR tou=? GROUP BY CASE WHEN frm=? THEN tou ELSE frm END) agg ON agg.peer=u.id
      LEFT JOIN msgs lm ON lm.id=agg.mid
      WHERE u.id<>? ORDER BY last_ts DESC NULLS LAST, u.name LIMIT 50""",(me,me,me,me,me,me)).fetchall()
