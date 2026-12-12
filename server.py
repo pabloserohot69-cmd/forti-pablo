@@ -12,7 +12,7 @@ import os, json, logging, sqlite3, traceback, hashlib, hmac, secrets, base64, ti
 import urllib.request, urllib.error
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, quote, parse_qsl, unquote
+from urllib.parse import urlparse, quote, parse_qsl, unquote, urlencode
 try:
  from PIL import Image
 except Exception:
@@ -1312,7 +1312,7 @@ def token_uid(c,tok):
    if len(_TOKEN_CACHE)>5000: _TOKEN_CACHE.clear()
    _TOKEN_CACHE[h]=(uid,now+300)
  return uid
-SCHEMA_VERSION=27
+SCHEMA_VERSION=28
 def init():
  c=db()
  # v21 vía rápida: si el esquema ya está aplicado, una sola consulta en vez
@@ -1385,6 +1385,9 @@ def init():
  CREATE TABLE IF NOT EXISTS zombie_records(uid {big} PRIMARY KEY,best_wave {big} DEFAULT 0,best_score {big} DEFAULT 0,ts {big});
  CREATE TABLE IF NOT EXISTS support_tickets(id {idcol},uid {big},subject TEXT,body TEXT,status TEXT DEFAULT 'open',ts {big});
  CREATE TABLE IF NOT EXISTS media_blobs(hash TEXT PRIMARY KEY,mime TEXT,data {"BYTEA" if USE_PG else "BLOB"},size {big},ts {big});
+ CREATE TABLE IF NOT EXISTS social_accounts(provider TEXT,provider_uid TEXT,uid {big},email TEXT DEFAULT '',ts {big},PRIMARY KEY(provider,provider_uid));
+ CREATE TABLE IF NOT EXISTS oauth_states(state TEXT PRIMARY KEY,provider TEXT,verifier TEXT,age_ok INTEGER DEFAULT 0,return_to TEXT DEFAULT 'app',expires {big});
+ CREATE TABLE IF NOT EXISTS oauth_codes(code TEXT PRIMARY KEY,uid {big},expires {big});
  CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT);
  CREATE INDEX IF NOT EXISTS idx_events_starts ON onda_events(starts,id);
  CREATE INDEX IF NOT EXISTS idx_polls_id ON polls(id);
@@ -1762,6 +1765,120 @@ def send_email(to,subject,body):
    srv.send_message(msg)
   return True
  except Exception: return False
+
+# --- Login social real (Google/Facebook/GitHub) v32 ---
+# OAuth 2.0 authorization-code + PKCE en el servidor. Los botones solo se
+# muestran si el proveedor tiene credenciales en Render Environment; sin
+# credenciales no hay botón falso. El cliente nunca recibe secretos ni
+# tokens del proveedor: recibe un código Monstruito de un solo uso (5 min).
+OAUTH_PROVIDERS={
+ "google":{"id_env":"GOOGLE_CLIENT_ID","secret_env":"GOOGLE_CLIENT_SECRET",
+  "auth":"https://accounts.google.com/o/oauth2/v2/auth",
+  "token":"https://oauth2.googleapis.com/token","scope":"openid email profile"},
+ "facebook":{"id_env":"FACEBOOK_APP_ID","secret_env":"FACEBOOK_APP_SECRET",
+  "auth":"https://www.facebook.com/v21.0/dialog/oauth",
+  "token":"https://graph.facebook.com/v21.0/oauth/access_token","scope":"email,public_profile"},
+ "github":{"id_env":"GITHUB_CLIENT_ID","secret_env":"GITHUB_CLIENT_SECRET",
+  "auth":"https://github.com/login/oauth/authorize",
+  "token":"https://github.com/login/oauth/access_token","scope":"read:user user:email"},
+}
+def oauth_creds(provider):
+ cfg=OAUTH_PROVIDERS.get(provider)
+ if not cfg: return "",""
+ return _env(cfg["id_env"]),_env(cfg["secret_env"])
+def oauth_configured():
+ return {k:bool(oauth_creds(k)[0] and oauth_creds(k)[1]) for k in OAUTH_PROVIDERS}
+def oauth_public_base(host=""):
+ base=_env("PUBLIC_BASE_URL").rstrip("/")
+ if base: return base
+ if host.startswith(("127.0.0.1","localhost")): return "http://"+host
+ return "https://forti-pablo.onrender.com"
+def _http_json(url,data=None,headers=None,method=None):
+ body=None; h={"Accept":"application/json","User-Agent":"Monstruito/32"}
+ if headers: h.update(headers)
+ if data is not None:
+  body=urlencode(data).encode(); h["Content-Type"]="application/x-www-form-urlencoded"
+ req=urllib.request.Request(url,data=body,headers=h,method=method or ("POST" if body else "GET"))
+ with urllib.request.urlopen(req,timeout=20) as r:
+  return json.loads(r.read().decode() or "{}")
+def oauth_profile(provider,code,verifier,redirect_uri):
+ cid,secret=oauth_creds(provider); cfg=OAUTH_PROVIDERS[provider]
+ tok=_http_json(cfg["token"],{"client_id":cid,"client_secret":secret,"code":code,
+  "redirect_uri":redirect_uri,"grant_type":"authorization_code","code_verifier":verifier})
+ access=str(tok.get("access_token") or "")
+ if not access: raise ValueError("El proveedor no devolvió acceso")
+ if provider=="google":
+  # Verificar firma/audiencia/emisor del id_token si viene (google-auth ya
+  # está para FCM); además userinfo por TLS con el access_token.
+  idt=str(tok.get("id_token") or "")
+  if idt:
+   from google.oauth2 import id_token as _gid
+   from google.auth.transport import requests as _greq
+   claims=_gid.verify_oauth2_token(idt,_greq.Request(),cid)
+   if claims.get("iss") not in ("accounts.google.com","https://accounts.google.com"):
+    raise ValueError("Token de Google no válido")
+  u=_http_json("https://openidconnect.googleapis.com/v1/userinfo",headers={"Authorization":"Bearer "+access})
+  return {"uid":str(u.get("sub") or ""),"email":str(u.get("email") or "").lower(),
+          "email_verified":bool(u.get("email_verified")),"name":str(u.get("name") or "Persona de Monstruito")}
+ if provider=="facebook":
+  # debug_token con app token: el token debe ser de ESTA app y válido.
+  dbg=_http_json("https://graph.facebook.com/v21.0/debug_token?"+urlencode(
+   {"input_token":access,"access_token":cid+"|"+secret}))
+  d=dbg.get("data") or {}
+  if not d.get("is_valid") or str(d.get("app_id"))!=str(cid):
+   raise ValueError("Token de Facebook no válido")
+  u=_http_json("https://graph.facebook.com/v21.0/me?"+urlencode(
+   {"fields":"id,name,email","access_token":access}))
+  if str(u.get("id"))!=str(d.get("user_id")): raise ValueError("Token de Facebook no válido")
+  # Facebook no expone email_verified: no se enlaza por correo a una cuenta
+  # existente (evita apropiación); sí crea cuenta nueva si el correo es libre.
+  return {"uid":str(u.get("id") or ""),"email":str(u.get("email") or "").lower(),
+          "email_verified":False,"name":str(u.get("name") or "Persona de Monstruito")}
+ # GitHub
+ u=_http_json("https://api.github.com/user",headers={"Authorization":"Bearer "+access})
+ email=""; verified=False
+ try:
+  emails=_http_json("https://api.github.com/user/emails",headers={"Authorization":"Bearer "+access})
+  if isinstance(emails,list):
+   pick=next((e for e in emails if e.get("primary") and e.get("verified")),None) or \
+        next((e for e in emails if e.get("verified")),None)
+   if pick: email=str(pick.get("email") or "").lower(); verified=True
+ except Exception: pass
+ if not email and u.get("email"): email=str(u["email"]).lower()
+ return {"uid":str(u.get("id") or ""),"email":email,"email_verified":verified,
+         "name":str(u.get("name") or u.get("login") or "Persona de Monstruito")}
+def oauth_login_or_create(c,provider,prof,age_ok):
+ puid=str(prof.get("uid") or "")
+ if not puid: raise ValueError("El proveedor no devolvió tu identidad")
+ r=c.execute("SELECT uid FROM social_accounts WHERE provider=? AND provider_uid=?",(provider,puid)).fetchone()
+ if r:
+  uid=r[0]; c.execute("UPDATE users SET last_seen=? WHERE id=?",(int(time.time()*1000),uid)); return uid,False
+ email=str(prof.get("email") or "").strip().lower()[:120]
+ existing=c.execute("SELECT id FROM users WHERE email=?",(email,)).fetchone() if email else None
+ if existing and prof.get("email_verified"):
+  uid=existing[0]
+  c.execute("INSERT INTO social_accounts(provider,provider_uid,uid,email,ts) VALUES(?,?,?,?,?)",
+            (provider,puid,uid,email,int(time.time()*1000)))
+  c.execute("UPDATE users SET last_seen=?,email_verified=1 WHERE id=?",(int(time.time()*1000),uid))
+  return uid,False
+ if existing:
+  raise ValueError("Ese correo ya tiene una cuenta Monstruito. Entra con tu contraseña; por seguridad no enlazamos solo por el correo de "+provider+".")
+ if not age_ok:
+  raise ValueError("Debes declarar que tienes 14 años o más para crear una cuenta")
+ if not email or "@" not in email:
+  email=f"{provider}.{hashlib.sha256(puid.encode()).hexdigest()[:24]}@social.monstruito.local"
+ name=str(prof.get("name") or "Persona de Monstruito").strip()[:80] or "Persona de Monstruito"
+ salt=secrets.token_hex(16); random_pw=secrets.token_urlsafe(32)
+ cur=c.execute("INSERT INTO users(name,email,salt,hash,bio,city,country,ts,email_verified) VALUES(?,?,?,?,?,?,?,?,?)",
+  (name,email,salt,pw(salt,random_pw),"","","ES",int(time.time()*1000),1 if prof.get("email_verified") else 0))
+ uid=cur.lastrowid
+ c.execute("INSERT INTO albums(uid,title,ts) VALUES(?,?,?)",(uid,"Mis fotos",int(time.time()*1000)))
+ c.execute("INSERT INTO social_accounts(provider,provider_uid,uid,email,ts) VALUES(?,?,?,?,?)",
+           (provider,puid,uid,email,int(time.time()*1000)))
+ recovery="MONSTRUITO-"+"-".join(secrets.token_hex(2).upper() for _ in range(3))
+ c.execute("UPDATE users SET recovery_hash=?,last_seen=? WHERE id=?",
+           (hashlib.sha256(recovery.encode()).hexdigest(),int(time.time()*1000),uid))
+ return uid,True
 class H(BaseHTTPRequestHandler):
  protocol_version="HTTP/1.1"  # keep-alive: no abrir conexión TCP/TLS por sondeo
  disable_nagle_algorithm=True
@@ -1813,8 +1930,68 @@ class H(BaseHTTPRequestHandler):
    {"Cache-Control":"public, max-age=60, stale-while-revalidate=86400","ETag":w["etag"],"Vary":"Accept-Encoding"},
    pre_gz=w["gz"])
  def do_OPTIONS(self): self.sendj({})
+ def send_redirect(self,url):
+  self.send_response(302); self.send_header("Location",url)
+  self.send_header("Cache-Control","no-store"); self.send_header("Referrer-Policy","no-referrer")
+  self.send_header("Content-Length","0"); self.end_headers()
  def do_GET(self):
   p=urlparse(self.path).path
+  _oauth=re.fullmatch(r"/auth/(google|facebook|github)/(start|callback)",p)
+  if _oauth:
+   provider,phase=_oauth.groups(); cid,secret=oauth_creds(provider)
+   base=oauth_public_base(self.headers.get("Host",""))
+   redirect_uri=base+f"/auth/{provider}/callback"
+   if not (cid and secret):
+    return self.sendj({"error":"Este acceso social aún no está configurado en el servidor."},503)
+   if USE_PG and not _DB_READY.is_set():
+    _DB_READY.wait(8)
+    if not _DB_READY.is_set(): return self.sendj({"error":"La base de datos se está despertando. Inténtalo otra vez."},503)
+   qs=dict(parse_qsl(urlparse(self.path).query))
+   c=db()
+   try:
+    if phase=="start":
+     state=secrets.token_urlsafe(32); verifier=secrets.token_urlsafe(64)
+     challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+     return_to="web" if qs.get("return")=="web" else "app"
+     c.execute("DELETE FROM oauth_states WHERE expires<?",(int(time.time()),))
+     c.execute("INSERT INTO oauth_states(state,provider,verifier,age_ok,return_to,expires) VALUES(?,?,?,?,?,?)",
+      (hashlib.sha256(state.encode()).hexdigest(),provider,verifier,1 if qs.get("ageOk")=="1" else 0,return_to,int(time.time())+600))
+     c.commit()
+     params={"client_id":cid,"redirect_uri":redirect_uri,"response_type":"code",
+      "scope":OAUTH_PROVIDERS[provider]["scope"],"state":state,
+      "code_challenge":challenge,"code_challenge_method":"S256"}
+     if provider=="google": params.update({"access_type":"online","prompt":"select_account"})
+     return self.send_redirect(OAUTH_PROVIDERS[provider]["auth"]+"?"+urlencode(params))
+    # callback
+    if qs.get("error"): raise ValueError("Acceso cancelado en el proveedor")
+    state=str(qs.get("state") or ""); code=str(qs.get("code") or "")
+    if not state or not code: raise ValueError("Respuesta incompleta del proveedor")
+    row=c.execute("SELECT provider,verifier,age_ok,return_to,expires FROM oauth_states WHERE state=?",
+                  (hashlib.sha256(state.encode()).hexdigest(),)).fetchone()
+    c.execute("DELETE FROM oauth_states WHERE state=?",(hashlib.sha256(state.encode()).hexdigest(),))
+    if not row or row[0]!=provider or int(row[4] or 0)<int(time.time()):
+     c.commit(); raise ValueError("La sesión de acceso caducó. Inténtalo otra vez.")
+    prof=oauth_profile(provider,code,row[1],redirect_uri)
+    uid,_created=oauth_login_or_create(c,provider,prof,bool(row[2]))
+    one=secrets.token_urlsafe(32)
+    c.execute("DELETE FROM oauth_codes WHERE expires<?",(int(time.time()),))
+    c.execute("INSERT INTO oauth_codes(code,uid,expires) VALUES(?,?,?)",
+              (hashlib.sha256(one.encode()).hexdigest(),uid,int(time.time())+300))
+    c.commit()
+    if row[3]=="web": return self.send_redirect(base+"/?social="+quote(one))
+    return self.send_redirect("monstruito://auth?code="+quote(one))
+   except ValueError as e:
+    try: c.rollback()
+    except Exception: pass
+    return self.sendj({"error":str(e)},400)
+   except Exception:
+    traceback.print_exc()
+    try: c.rollback()
+    except Exception: pass
+    return self.sendj({"error":"No se pudo completar el acceso social. Inténtalo otra vez."},502)
+   finally:
+    try: c.close()
+    except Exception: pass
   if p in ("/","/index.html"):
    self.send_web()
   elif p=="/manifest.webmanifest":
@@ -1829,7 +2006,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":31,"boot30":True,"audit31":True,"perf31":True,"loginFix32":True,"boot33":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":32,"socialLogin":oauth_configured(),"boot30":True,"audit31":True,"perf31":True,"loginFix32":True,"boot33":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -2095,7 +2272,20 @@ class H(BaseHTTPRequestHandler):
     if not r: raise ValueError("Grupo no encontrado")
     return group_dict(r,with_members=True)
    out={}
-   if a=="register":
+   if a=="authProviders":
+    out={"providers":oauth_configured()}
+   elif a=="socialExchange":
+    code=str(d.get("code") or "")
+    if not code: raise ValueError("Código de acceso no válido")
+    h=hashlib.sha256(code.encode()).hexdigest()
+    r=c.execute("SELECT uid,expires FROM oauth_codes WHERE code=?",(h,)).fetchone()
+    c.execute("DELETE FROM oauth_codes WHERE code=?",(h,))
+    if not r or int(r[1] or 0)<int(time.time()): raise ValueError("El acceso social caducó. Inténtalo otra vez.")
+    me=r[0]; t=secrets.token_urlsafe(32)
+    c.execute("INSERT INTO tokens VALUES(?,?,?)",(hashlib.sha256(t.encode()).hexdigest(),me,int(time.time())))
+    c.execute("UPDATE users SET last_seen=? WHERE id=?",(int(time.time()*1000),me))
+    out={"token":t,"me":user_row(c,c.execute("SELECT * FROM users WHERE id=?",(me,)).fetchone())}
+   elif a=="register":
     if d.get("ageOk") is False: raise ValueError("Debes declarar que tienes 14 años o más para crear una cuenta")
     name=str(d.get("name","")).strip()[:80]; email=str(d.get("email","")).strip().lower()[:120]; p=str(d.get("pass",""))
     if len(name)<2 or "@" not in email or len(p)<6: raise ValueError("Revisa nombre, correo y contraseña (mínimo 6)")
@@ -2271,20 +2461,26 @@ class H(BaseHTTPRequestHandler):
      c.execute("DELETE FROM saved WHERE kind='photo' AND target=?",(pid,))
     out={"ok":True,"me":user_row(c,c.execute("SELECT * FROM users WHERE id=?",(me,)).fetchone())}
    elif a=="conversations":
-    # v19: agregado en una pasada + último mensaje; máximo 50 personas.
-    need(); rows=c.execute("""SELECT u.id,u.name,u.photo,u.country,u.last_seen,
-     lm.text last_text,lm.attach_kind last_kind,lm.ts last_ts,COALESCE(agg.unread,0) unread
-     FROM users u
-     LEFT JOIN (SELECT CASE WHEN frm=? THEN tou ELSE frm END peer,MAX(id) mid,
-      SUM(CASE WHEN tou=? AND msgs.read=0 THEN 1 ELSE 0 END) unread
-      FROM msgs WHERE frm=? OR tou=? GROUP BY CASE WHEN frm=? THEN tou ELSE frm END) agg ON agg.peer=u.id
-     LEFT JOIN msgs lm ON lm.id=agg.mid
-     WHERE u.id<>? ORDER BY last_ts DESC NULLS LAST, u.name LIMIT 50""",(me,me,me,me,me,me)).fetchall()
+    # v32: consultas simples portables SQLite/Postgres. La versión con
+    # JOIN+agregado devolvía 500 en producción (Postgres) aunque SQLite
+    # pasaba; se fusiona en Python y se ordena por último mensaje.
+    need(); rows=c.execute("SELECT id,name,photo,country,last_seen FROM users WHERE id<>? ORDER BY name LIMIT 50",(me,)).fetchall()
+    agg={}
+    for r in c.execute("SELECT CASE WHEN frm=? THEN tou ELSE frm END AS peer,MAX(id) AS mid,SUM(CASE WHEN tou=? AND read=0 THEN 1 ELSE 0 END) AS unread FROM msgs WHERE frm=? OR tou=? GROUP BY 1",(me,me,me,me)).fetchall():
+     agg[r["peer"]]=(r["mid"],r["unread"] or 0)
+    last={}
+    mids=[v[0] for v in agg.values() if v[0]]
+    if mids:
+     ph=",".join("?"*len(mids))
+     for r in c.execute(f"SELECT id,text,attach_kind,ts FROM msgs WHERE id IN ({ph})",mids).fetchall():
+      last[r["id"]]=r
     out={"people":[],"cloud":True}
     for r in rows:
      x=add_online({k:r[k] for k in ("id","name","photo","country","last_seen")})
-     x["last"]=(r["last_text"] or {"voice":"🎙️ Nota de voz","image":"🖼️ Foto","video":"🎬 Vídeo","file":"📎 Archivo"}.get(r["last_kind"],"")) if r["last_ts"] else ""
-     x["ts"]=r["last_ts"] or 0; x["unread"]=r["unread"] or 0; out["people"].append(x)
+     mid,unread=agg.get(r["id"],(None,0)); lm=last.get(mid)
+     x["last"]=(lm["text"] or {"voice":"🎙️ Nota de voz","image":"🖼️ Foto","video":"🎬 Vídeo","file":"📎 Archivo"}.get(lm["attach_kind"],"")) if lm else ""
+     x["ts"]=lm["ts"] if lm else 0; x["unread"]=unread; out["people"].append(x)
+    out["people"].sort(key=lambda x:(-(x["ts"] or 0),x["name"] or ""))
    elif a=="messages":
     need(); uid=int_id(d.get("uid")); since=int(d.get("since") or 0)
     before=int_id(d["before"]) if d.get("before") else None
