@@ -1428,7 +1428,7 @@ async function api(a,d={}){
  const silent=['chatHistory','messages','notifications','gameState','gameMove','pokerState','callPoll','livePoll','liveState','stories','typing','msgReact','reportUser','feed','people','conversations','chatRooms','groups','events','polls','leaderboards','badges','liveList','gameList','zombieList','pokerList','saved','searchAll','comments','profile','profilePosts','photos','albums','me'].includes(a);
  if(['chatHistory','feed','profilePosts','notifications','comments'].includes(a)&&d.knownPhotos===undefined)d={...d,knownPhotos:knownPhotoIds()};
  // v19: lecturas idénticas simultáneas comparten una sola petición.
- const dedup=SAFE_RETRY.has(a)&&!d.wait;
+ const dedup=SAFE_RETRY.has(a)&&!d.wait&&!['login','register','resetPassword'].includes(a);
  const key=dedup?(token||'anon')+'|'+a+JSON.stringify(d):'';
  if(dedup&&_apiInFlight.has(key)){
   const shared=await _apiInFlight.get(key);
@@ -1439,17 +1439,17 @@ async function api(a,d={}){
   // La propia petición despierta Render; solo si tarda >2,5 s se muestra
   // la pantalla clara de conexión. Reintentos seguros como en v16.
   let slowTimer=null;
-  if(!silent)slowTimer=setTimeout(()=>showConnecting('Conectando con el servidor. Si estaba dormido puede tardar hasta un minuto la primera vez; tus datos guardados siguen en el teléfono.'),2500);
+  const isAuth=['login','register','resetPassword'].includes(a); if(!silent&&!isAuth)slowTimer=setTimeout(()=>showConnecting('Conectando con el servidor. Si estaba dormido puede tardar hasta un minuto la primera vez; tus datos guardados siguen en el teléfono.'),2500);
   try{
-   for(let i=0;i<3;i++){
+   const maxTry=isAuth?2:3; for(let i=0;i<maxTry;i++){
     try{
-     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:20000);
+     const r=await fetchTimeout(server.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:a,...d})},d.wait?35000:(isAuth?45000:20000));
      const j=await r.json().catch(()=>({}));serverAwakeUntil=Date.now()+5*60*1000;
      if(r.ok){if(!silent)hideConnecting();return j}
-     if((r.status==503&&j.retry)&&i<2){
+     if((r.status==503&&j.retry)&&i<maxTry-1){
       // v21 dbWaking: el servidor no ejecutó nada, reintentar entero es
       // seguro incluso en escrituras. Espera algo mayor: Neon despertando.
-      if(!silent)showConnecting(j.dbWaking?'La base de datos se está despertando, reintentando…':'Conexión interrumpida, reintentando…');
+      if(!silent&&!isAuth)showConnecting(j.dbWaking?'La base de datos se está despertando, reintentando…':'Conexión interrumpida, reintentando…');
       await sleep((j.dbWaking?2000:800)*(i+1));continue;
      }
      if(!silent)hideConnecting();
@@ -1457,7 +1457,7 @@ async function api(a,d={}){
     }catch(e){
      if(typeof e=='string'){if(!silent)hideConnecting();throw e}
      serverAwakeUntil=0;
-     if(SAFE_RETRY.has(a)&&i<2){
+     if(SAFE_RETRY.has(a)&&i<maxTry-1){
       if(!silent)showConnecting('Conexión interrumpida, reintentando…');
       await sleep(1000*(i+1));wakeServer(true);continue;
      }
@@ -1569,7 +1569,7 @@ let authTab='login';
 function login(msg='',tab){clearTimeout(window.__bootWatch);if(tab)authTab=tab;view='login';const m=String(msg||'').replace(/^AUTH_REQUIRED:/,'');
  const form=authTab=='register'?`<h2>Crear mi cuenta</h2><input id="rname" autocomplete="name" placeholder="Nombre y apellidos"><input id="remail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="rpass" type="password" autocomplete="new-password" placeholder="Contraseña (mínimo 6)"><input id="rcity" placeholder="Ciudad (ej. Muskiz)"><label class="muted">Tu país</label><select id="rcountry">${countryOpts('ES')}</select>${pendingInvite?`<div class="ok">🎉 Tienes una invitación <b>${esc(pendingInvite)}</b></div>`:''}<input id="rinvite" placeholder="Código de invitación (opcional)" value="${esc(pendingInvite)}"><label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" id="rage" style="width:22px;height:22px"> Declaro que tengo 14 años o más y acepto las normas</label><button class="btn" onclick="doRegister()">Crear mi cuenta</button><p class="muted">Usa una contraseña única. Te daremos un código de recuperación: guárdalo.</p>`
  :authTab=='recover'?`<h2>Recuperar contraseña</h2><input id="xemail" type="email" autocomplete="email" placeholder="Tu correo de Monstruito"><input id="xcode" placeholder="Código de recuperación"><input id="xnew" type="password" autocomplete="new-password" placeholder="Contraseña nueva (mínimo 6)"><button class="btn" onclick="doRecover()">Cambiar contraseña</button><a class="authlink" onclick="login('','login')">Volver a iniciar sesión</a>`
- :`<h2>Iniciar sesión</h2><input id="lemail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña"><button class="btn" onclick="doLogin()">Entrar</button><a class="authlink" onclick="login('','recover')">¿Olvidaste tu contraseña?</a>`;
+ :`<h2>Iniciar sesión</h2><form onsubmit="event.preventDefault();doLogin();return false"><input id="lemail" type="email" autocomplete="email" placeholder="Correo electrónico"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña"><div id="authStatus" aria-live="polite"></div><button class="btn" id="loginBtn" type="submit">Entrar</button></form><a class="authlink" onclick="login('','recover')">¿Olvidaste tu contraseña?</a>`;
  $('#app').innerHTML=`<div class="top"><div class="topin"><div class="logo">${logoHtml()}</div></div></div>
 <div class="wrap"><div class="card authcard"><div class="mascotcard"><img src="${MASCOT}" alt="Monstruito"><div><h2>¡Hola! Soy Monstruito 👁️</h2><p class="muted">Entra o crea tu cuenta para ver tu gente, mensajes, directos y juegos.</p><p id="serverStatusLogin" class="muted"></p></div></div>
 <div class="authtabs"><button class="${authTab=='login'?'on':''}" onclick="login('','login')">Iniciar sesión</button><button class="${authTab=='register'?'on':''}" onclick="login('','register')">Crear cuenta</button></div>
@@ -1578,8 +1578,15 @@ ${migrationNotice?`<div class="ok">${esc(migrationNotice)}</div>`:''}${m?err(m):
 async function doRecover(){try{const r=await api('resetPassword',{email:$('#xemail').value,code:$('#xcode').value,new:$('#xnew').value});alert('Contraseña cambiada ✔ Guarda tu código de recuperación nuevo:\n\n'+r.recoveryCode);login('Contraseña cambiada. Ya puedes entrar.','login')}catch(e){login(e,'recover')}}
 function clearSessionLocal(){try{const b=window.MonstruitoNative||window.OndaNative;if(b&&b.clearSession)b.clearSession()}catch(e){}_nativeSent='';_apiInFlight.clear();hideConnecting();connSuppressUntil=0;me=null;token='';localStorage.removeItem('forti_token');localStorage.removeItem('forti_local_me');localStorage.removeItem('onda_me')}
 function saveMode(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()||server;localStorage.setItem('forti_mode',mode);localStorage.setItem('forti_server',server);login('Modo guardado: '+mode)}
-async function doLogin(){try{
- const r=await api('login',{email:$('#lemail').value,pass:$('#lpass').value});token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('inicio')}catch(e){login(e,'login')}}
+let _authBusy=false;
+function authFeedback(msg,isErr){const el=$('#authStatus');if(el)el.innerHTML=msg?`<div class="${isErr?'err':'ok'}">${esc(msg)}</div>`:''}
+async function doLogin(){if(_authBusy)return;const email=($('#lemail')?.value||'').trim(),pass=$('#lpass')?.value||'';
+ if(!email||!pass){authFeedback('Escribe tu correo y tu contraseña.',true);return}
+ _authBusy=true;hideConnecting();connSuppressUntil=Date.now()+60000;
+ const btn=$('#loginBtn');if(btn){btn.disabled=true;btn.textContent='Entrando…'}authFeedback('Comprobando tu cuenta… puede tardar unos segundos.');
+ try{const r=await api('login',{email,pass});token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();authFeedback('¡Dentro! Cargando tu gente…');setTimeout(nativeSession,50);await go('inicio')}
+ catch(e){const m=String(e||'').replace(/^AUTH_REQUIRED:/,'');authFeedback(m=='Correo o contraseña incorrectos'?'Correo o contraseña incorrectos. Revisa la contraseña o usa «¿Olvidaste tu contraseña?».':m,true)}
+ finally{_authBusy=false;const b=$('#loginBtn');if(b&&view=='login'){b.disabled=false;b.textContent='Entrar'}}}
 async function doRegister(){try{
  if(!($('#rage')&&$('#rage').checked)){login('Debes declarar que tienes 14 años o más','register');return}
  const r=await api('register',{ageOk:true,name:$('#rname').value,email:$('#remail').value,pass:$('#rpass').value,city:$('#rcity').value,country:$('#rcountry').value,inviteCode:($('#rinvite')?$('#rinvite').value:'')});if(r.recoveryCode)alert('Guarda tu código de recuperación en un sitio seguro:\n\n'+r.recoveryCode+'\n\nSirve si olvidas tu contraseña. No lo compartas.');localStorage.removeItem('onda_invite');pendingInvite='';token=r.token;me=r.me;localStorage.setItem('forti_token',token);saveMeCache();nativeSession();go('perfil')}catch(e){login(e,'register')}}
@@ -3131,7 +3138,7 @@ function saveMode2(){mode=$('#modeSel').value;server=$('#serverIn').value.trim()
 })();
 if(mode=='online')fetch(server.replace(/\/$/,'')+'/health').then(r=>r.json()).then(j=>{
  if(j&&j.ok){serverAwakeUntil=Date.now()+5*60*1000;
-  if(j.version&&j.version>29&&!localStorage.getItem('onda_version_notice_'+j.version)){
+  if(j.version&&j.version>30&&!localStorage.getItem('onda_version_notice_'+j.version)){
    localStorage.setItem('onda_version_notice_'+j.version,'1');
    setTimeout(()=>{try{const d=document.createElement('div');d.textContent='Hay una versión nueva de Monstruito (v'+j.version+')';d.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:70;background:#1e1b4b;color:#fff;border-radius:14px;padding:12px 14px;text-align:center;font-weight:700;box-shadow:0 10px 30px #0008';document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}catch(e){}},1500)}}}).catch(()=>{});
 function toggleBigText(){document.body.classList.toggle('bigtext');localStorage.setItem('onda_bigtext',document.body.classList.contains('bigtext')?'1':'');settings()}

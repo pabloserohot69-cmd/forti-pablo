@@ -1284,6 +1284,13 @@ def rate_ok(key,limit,window):
   hits.append(now); _RATE[key]=hits
   if len(_RATE)>10000: _RATE.clear()
   return True
+def rate_peek(key,limit,window):
+ now=time.time()
+ with _RATE_LOCK:
+  hits=[t for t in _RATE.get(key,[]) if now-t<window]; _RATE[key]=hits
+  return len(hits)<limit
+def rate_hit(key):
+ with _RATE_LOCK: _RATE.setdefault(key,[]).append(time.time())
 def token_uid(c,tok):
  h=hashlib.sha256(tok.encode()).hexdigest(); now=time.time()
  with _TOKEN_CACHE_LOCK:
@@ -1440,9 +1447,14 @@ def _db_supervisor():
    time.sleep(backoff); backoff=min(backoff*2,10)
 def pw(salt,p,iters=600000): return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(salt),iters).hex()
 def pw_verify(salt,p,stored):
- # v26: 600k iteraciones; acepta hashes antiguos de 200k para migrarlos.
- if hmac.compare_digest(pw(salt,p),stored): return True
- return hmac.compare_digest(pw(salt,p,200000),stored)
+ return pw_verify_status(salt,p,stored)>0
+def pw_verify_status(salt,p,stored):
+ # 2=actual 600k, 1=antiguo 200k (migrar), 0=no. Una sola pasada cara:
+ # antes login verificaba 600k y luego recalculaba otros 600k para
+ # comprobar migración, duplicando la espera en Render gratis.
+ if hmac.compare_digest(pw(salt,p),stored): return 2
+ if hmac.compare_digest(pw(salt,p,200000),stored): return 1
+ return 0
 def valid_photo(s):
  if not s: return True
  try: decode_photo(s); return True
@@ -1814,7 +1826,7 @@ class H(BaseHTTPRequestHandler):
   elif p=="/sw.js":
    self.send_bytes(b"self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.pathname==='/'||u.pathname==='/index.html'||u.pathname==='/monstruito.webp'){e.respondWith(caches.open('monstruito-v21').then(async c=>{const hit=await c.match(e.request);const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);return hit||net}))}});","application/javascript",{"Cache-Control":"public, max-age=3600"})
   elif p=="/health":
-   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":29,"boot30":True,"audit31":True,"perf31":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
+   _st=_db_state(); self.sendj({"ok":True,"service":"monstruito","version":30,"boot30":True,"audit31":True,"perf31":True,"loginFix32":True,"fcmClient":True,"darkPremium":True,"profileEdit":True,"profileCover":True,"gallery":True,"cloudMessages":True,"cartas":True,"security26":True,"mute":True,"postPrivacy":True,"capsules":True,"memories":True,"pwa":True,"dbIpv4":True,"poolerFix":True,"authFirst":True,"dbReady":_st["ready"],"dbState":"ready" if _st["ready"] else "waking","degraded":not _st["ready"],"bootFix":True,"mascot":True,"modernMobile":True,"optimized":True,"smoothScroll":True,"dbRetry":True,"chat":True,"game":False,"poker":True,"fast":True,"longpoll":True,"persistent":USE_PG,"db":"postgres" if USE_PG else "sqlite","photo_storage":"r2" if USE_S3 else "db","videos":True,"reactions":True,"stories":True,"groups":True,"calls":True,"live":True,"livePreview":True,"liveGuests":True,"liveMaxViewers":LIVE_MAX_VIEWERS,"perf19":True,"connFix":True,"bootFix":True,"mediaUrls":True,"mediaThumbs":True,"voice":True,"attachments":True,"typing":True,"offlineCache":True,"chatReactions":True,"invites":True,"privacy":True,"notifPrefs":True,"exportData":True,"deleteAccount":True,"moderation":True,"qr":bool(segno),"push":True,"pushFcm":fcm_configured(),"pushService":True,"recovery":True,"polls":True,"events":True,"support":True,"stickers":True,"languages":["es","es-MX","en"],"zombie":False,"pokerChat":True,"pokerVoice":True,"leaderboards":True,"badges":True,"frames":True,"rooms":list(ROOMS)})
   elif p.startswith("/invite/") or p=="/qr":
    # v11 invitación: /invite/CODIGO sirve la app (registro directo con código)
    # y /qr?code=CODIGO devuelve QR SVG del enlace, sin servicios externos.
@@ -1929,8 +1941,10 @@ class H(BaseHTTPRequestHandler):
    if n>3500000: return self.sendj({"error":"Archivo demasiado grande: vídeo o adjunto máximo unos 2,4 MB"},413)
    d=json.loads(self.rfile.read(n) or b"{}"); a=d.get("action","")
    _ip=(self.headers.get("X-Forwarded-For","").split(",")[0].strip() or self.client_address[0])
-   _rl={"login":(f"login:{_ip}:{str(d.get('email','')).lower()[:80]}",10,600),
-        "register":(f"register:{_ip}",5,3600),
+   _login_key=f"login:{_ip}:{str(d.get('email','')).strip().lower()[:80]}"
+   if a=="login" and not rate_peek(_login_key,10,600):
+    return self.sendj({"error":"Demasiados intentos fallidos. Espera unos minutos y vuelve a intentarlo, o recupera tu contraseña."},429)
+   _rl={"register":(f"register:{_ip}",5,3600),
         "resetPassword":(f"reset:{_ip}",5,3600)}.get(a)
    if _rl and not rate_ok(*_rl):
     return self.sendj({"error":"Demasiados intentos. Espera unos minutos y vuelve a intentarlo."},429)
@@ -2103,9 +2117,11 @@ class H(BaseHTTPRequestHandler):
     out={"token":t,"recoveryCode":recovery,"me":user_row(c,c.execute("SELECT * FROM users WHERE id=?",(me,)).fetchone())}
    elif a=="login":
     email=str(d.get("email","")).strip().lower(); r=c.execute("SELECT * FROM users WHERE email=?",(email,)).fetchone()
-    if not r or not pw_verify(r["salt"],str(d.get("pass","")),r["hash"]): raise ValueError("Correo o contraseña incorrectos")
+    _pws=pw_verify_status(r["salt"],str(d.get("pass","")),r["hash"]) if r else 0
+    if not r or not _pws:
+     rate_hit(_login_key); raise ValueError("Correo o contraseña incorrectos")
     me=r["id"]
-    if not hmac.compare_digest(pw(r["salt"],str(d.get("pass",""))),r["hash"]):
+    if _pws==1:
      _ns=secrets.token_hex(16); c.execute("UPDATE users SET salt=?,hash=? WHERE id=?",(_ns,pw(_ns,str(d.get("pass",""))),me))
     t=secrets.token_urlsafe(32); c.execute("INSERT INTO tokens VALUES(?,?,?)",(hashlib.sha256(t.encode()).hexdigest(),me,int(time.time())))
     c.execute("UPDATE users SET last_seen=? WHERE id=?",(int(time.time()*1000),me))
